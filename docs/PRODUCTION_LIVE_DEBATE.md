@@ -4,9 +4,9 @@
 
 - Local protected URL: `http://localhost:8766/debate`
 - Health: `http://localhost:8766/healthz`
-- Owner username: `leeyongwook`
+- Owner username: the `P2H_AUTH_USER` value in `debate.env` (not recorded here)
 - Owner password is stored only on PC2 in:
-  `/home/leeyongwook/.config/paper2agent/debate.env`
+  `~/.config/paper2agent/debate.env`
 - The reverse proxy listens on `127.0.0.1` only. Do not expose port 8766 to an untrusted network without TLS.
 
 ## Processes
@@ -26,7 +26,7 @@ Reverse proxy:
 
 Production data is outside Git worktrees:
 
-`/home/leeyongwook/.local/share/paper2agent-humanities`
+`~/.local/share/paper2agent-humanities`
 
 It contains:
 
@@ -48,10 +48,10 @@ It contains:
 ## Service control
 
 ```bash
-/home/leeyongwook/p2a-live-agent-debate/scripts/p2h_service_ctl.sh status
-/home/leeyongwook/p2a-live-agent-debate/scripts/p2h_service_ctl.sh start
-/home/leeyongwook/p2a-live-agent-debate/scripts/p2h_service_ctl.sh stop
-/home/leeyongwook/p2a-live-agent-debate/scripts/p2h_service_ctl.sh restart
+~/p2a-live-agent-debate/scripts/p2h_service_ctl.sh status
+~/p2a-live-agent-debate/scripts/p2h_service_ctl.sh start
+~/p2a-live-agent-debate/scripts/p2h_service_ctl.sh stop
+~/p2a-live-agent-debate/scripts/p2h_service_ctl.sh restart
 ```
 
 ## Auto-start
@@ -70,7 +70,7 @@ A backup of the pre-Paper2Agent boot script was created during installation.
 
 ## Logs
 
-`/home/leeyongwook/.local/state/paper2agent-humanities/logs`
+`~/.local/state/paper2agent-humanities/logs`
 
 - `backend.log`
 - `nginx-access.log`
