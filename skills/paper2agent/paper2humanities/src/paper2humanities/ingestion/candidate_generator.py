@@ -17,6 +17,29 @@ For all others evidence_voice=AUTHOR.
 Return only useful scholarly claims. Prefer 1-4 candidates per page; skip pages without substantive claims.
 Do not output interpretations beyond the source text."""
 
+def _new_process_group()->dict:
+    if os.name=="nt":
+        return {"creationflags":subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session":True}
+
+def _is_runnable(path:str)->bool:
+    p=Path(path)
+    if not p.is_file(): return False
+    if os.name=="nt":
+        return p.suffix.lower() in {".exe",".cmd",".bat",".com"} or os.access(p,os.X_OK)
+    return os.access(p,os.X_OK)
+
+def stop_process_tree(process)->None:
+    """Kill a runtime and its children (Codex's Node launcher spawns a native child)."""
+    if os.name=="nt":
+        # Windows has no process groups/killpg; taskkill /T terminates the tree.
+        if process.poll() is None:
+            subprocess.run(["taskkill","/F","/T","/PID",str(process.pid)],
+                           capture_output=True,check=False)
+        return
+    try: os.killpg(process.pid,signal.SIGKILL)
+    except ProcessLookupError: pass
+
 class CodexCandidateGenerator:
     supports_progress=True
     def __init__(self,model:str="gpt-6-sol",executable:str|None=None,timeout:int=180,batch_pages:int=8,max_workers:int=4):
@@ -29,7 +52,7 @@ class CodexCandidateGenerator:
             raise ValueError("batch_pages, max_workers and timeout must be positive")
 
     def available(self):
-        return Path(self.executable).is_file() and os.access(self.executable,os.X_OK) and SCHEMA_PATH.is_file()
+        return _is_runnable(self.executable) and SCHEMA_PATH.is_file()
 
     def generate(self,pages:list[dict],metadata:dict,on_progress=None)->list[dict]:
         if not self.available(): raise RuntimeError("candidate model runtime unavailable")
@@ -44,9 +67,7 @@ class CodexCandidateGenerator:
         def publish():
             if on_progress: on_progress({**progress,"elapsed_seconds":round(time.monotonic()-started,2)})
 
-        def stop_process(process):
-            try: os.killpg(process.pid,signal.SIGKILL)
-            except ProcessLookupError: pass
+        stop_process=stop_process_tree
 
         def run_batch(batch_index:int,batch:list[dict])->tuple[int,list[dict]]:
             if cancelled.is_set(): raise RuntimeError("candidate generation cancelled")
@@ -74,7 +95,7 @@ class CodexCandidateGenerator:
                         if cancelled.is_set(): raise RuntimeError("candidate generation cancelled")
                         process=subprocess.Popen(argv,cwd=td,stdin=subprocess.DEVNULL,
                                                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,
-                                                 start_new_session=True)
+                                                 **_new_process_group())
                         processes.add(process)
                         progress["active_batches"]+=1
                         progress["peak_parallel"]=max(progress["peak_parallel"],progress["active_batches"])

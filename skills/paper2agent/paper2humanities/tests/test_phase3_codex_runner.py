@@ -179,7 +179,7 @@ def test_dialogue_targets_and_labels_survive_rejected_attempt(tmp_path):
     path = tmp_path / "dialogue.json"
     with patch.object(runner, "CodexExecAdapter", return_value=object()), patch.object(runner, "run_one", side_effect=fake_run):
         runner.generate_dialogue(path)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     assert data["status"] == "PASS"
     assert data["accepted"]["D_by_edition"] == {"benjamin-artwork-v2": 3, "benjamin-artwork-v3": 3}
     assert data["accepted"]["E"] == data["accepted"]["D"] == 6
@@ -194,7 +194,7 @@ def test_dialogue_targets_and_labels_survive_rejected_attempt(tmp_path):
 
 def test_frozen_hash_checked_before_gold_is_opened(tmp_path):
     response = tmp_path / "responses.json"
-    response.write_text('{"responses": []}')
+    response.write_text('{"responses": []}', encoding="utf-8")
     runner.write_json(tmp_path / "responses.manifest.json", {"response_sha256": "wrong", "response_frozen": True})
     with pytest.raises(ValueError, match="response freeze hash mismatch"):
         runner.score_holdout(tmp_path / "missing-gold.json", response, tmp_path / "score.json")
@@ -211,7 +211,7 @@ def test_holdout_gates_count_artifact_errors(tmp_path):
         "paper": None, "edition": None, "page": None, "support": []}]})
     output = tmp_path / "score.json"
     runner.score_holdout(gold, response, output)
-    gates = json.loads(output.read_text())["hard_gate_counts"]
+    gates = json.loads(output.read_text(encoding="utf-8"))["hard_gate_counts"]
     assert gates["FAKE_PAGE_CITATION"] == 1
     assert gates["TEMPORAL_CORPUS_CONTAMINATION"] == 1
     assert gates["UNSUPPORTED_DIALOGUE_TURN"] == 1
@@ -240,7 +240,7 @@ def test_score_rechecks_explicit_cross_paper_evidence_without_contamination(tmp_
         "support": [primary.statement_id]}]})
     output = tmp_path / "score.json"
     runner.score_holdout(gold, response, output)
-    assert all(value == 0 for value in json.loads(output.read_text())["hard_gate_counts"].values())
+    assert all(value == 0 for value in json.loads(output.read_text(encoding="utf-8"))["hard_gate_counts"].values())
 
 
 def test_same_model_verifier_is_fresh_and_explicitly_nonindependent():

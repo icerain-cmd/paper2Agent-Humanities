@@ -35,7 +35,7 @@ def test_prewritten_response_scoring_is_not_reported_as_live():
 
 
 def test_response_generator_cli_has_no_gold_argument():
-    text = (ROOT / "scripts" / "generate_deterministic_responses.py").read_text()
+    text = (ROOT / "scripts" / "generate_deterministic_responses.py").read_text(encoding="utf-8")
     assert 'add_argument("--gold"' not in text
     assert 'Path(args.gold)' not in text
 
@@ -59,7 +59,7 @@ def test_committed_live_run_manifest_records_gold_isolation_and_not_external_bli
     manifests = sorted(live_root.glob("*/manifest.json"))
     if not manifests:
         return
-    manifest = json.loads(manifests[-1].read_text())
+    manifest = json.loads(manifests[-1].read_text(encoding="utf-8"))
     assert manifest["gold_available_during_response_generation"] is False
     assert manifest["external_blind"] is False
     assert manifest["live_eval_mode"] == "DETERMINISTIC_BEHAVIORAL_EVAL"

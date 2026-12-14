@@ -28,3 +28,28 @@ The known DEV50 is a development/regression set, not unseen generalization. Curr
 ## Abstention
 
 The generation contract requires `UNRESOLVED` on insufficient evidence. Unsupported content must not be optimized into a rebuttal.
+
+## Turn verification (debate runtime)
+
+Every grounded debate turn now passes two checks before it is published:
+
+1. **Evidence-span check** — the turn's `evidence_span` must be copied from the stored span of a statement it cites
+   (whitespace-normalized; a contiguous excerpt of at least 8 characters is accepted). Otherwise the turn is retried once and then `REJECTED`.
+2. **Independent verifier** — a second, history-free model call sees only the candidate turn and the evidence it cites
+   and decides `SEMANTICALLY_SUPPORTED`, `PARTIALLY_SUPPORTED` (adds a qualification) or unsupported (`REJECTED`).
+   The generator's own `semantic_support` is kept in the trace as `self_reported` but no longer decides publication.
+   If the verifier call fails, the turn is `REJECTED` (fail closed).
+
+This doubles model calls per turn. `run_live_debate.py --no-verify` (or `DebateEngine(..., verify=False)`) skips step 2;
+turns are then self-assessed only and the trace records `independent_verification.status = SKIPPED`.
+
+## Turn budget
+
+Truncated plans keep the closing round: with `--turns N` the last turns (one per agent when `N >= 2 x agents`) are always `CLOSING`.
+Previously the CLI default of 8 turns ended on `REVISION` with no closing statements.
+
+## Retrieval for new papers
+
+Korean tokens also index a particle-stripped stem (`집구시는`/`집구시의` → `집구시`). Concept aliases are per agent:
+an agent JSON may declare `concept_aliases`; agents that do not declare it fall back to the legacy Benjamin/Lee table in
+`fixtures/concept-aliases.json`. Agents built from PDF onboarding declare `{}` and do not inherit that table.

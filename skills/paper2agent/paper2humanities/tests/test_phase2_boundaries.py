@@ -198,8 +198,8 @@ def test_review_binding_invalidates_mutated_publication_fields(change):
 ])
 def test_committed_semantic_review_digest_rejects_artifact_mutations(field, value):
     base = ROOT / "evals" / "phase2"
-    turn = json.loads((base / "test-d-critiques.json").read_text())["turns"][0]
-    review = json.loads((base / "phase2-semantic-review.json").read_text())
+    turn = json.loads((base / "test-d-critiques.json").read_text(encoding="utf-8"))["turns"][0]
+    review = json.loads((base / "phase2-semantic-review.json").read_text(encoding="utf-8"))
     approval = next(row for row in review["reviews"] if row["turn_id"] == turn["turn_id"])
     assert review_binding_sha256(turn) == approval["review_binding_sha256"]
     mutated = {**turn, field: value}
@@ -207,7 +207,7 @@ def test_committed_semantic_review_digest_rejects_artifact_mutations(field, valu
 
 
 def test_source_map_keeps_v2_mapping_separate_from_v3():
-    data = json.loads((ROOT / "evals" / "lee-benjamin-source-map.json").read_text())
+    data = json.loads((ROOT / "evals" / "lee-benjamin-source-map.json").read_text(encoding="utf-8"))
     assert data["status"] == "APPROVED_MAPPING"
     assert data["benjamin_agent_status"] == "BUILT"
     assert data["counts"]["EXACT"] == 0
@@ -219,7 +219,7 @@ def test_source_map_keeps_v2_mapping_separate_from_v3():
 
 
 def test_benjamin_verified_sources_are_explicitly_approved():
-    data = json.loads((ROOT / "evals" / "benjamin-source-verification.json").read_text())
+    data = json.loads((ROOT / "evals" / "benjamin-source-verification.json").read_text(encoding="utf-8"))
     assert data["approval_status"] == "APPROVED_AND_VERIFIED"
     assert len(data["sources"]) == 2
     assert all(item["source_verified"] is True for item in data["sources"])
@@ -244,9 +244,9 @@ def test_benjamin_agent_fixtures_are_separate_and_edition_bound():
 
 def test_phase2_dialogue_artifacts_meet_minimum_counts_and_types():
     base = ROOT / "evals" / "phase2"
-    d = json.loads((base / "test-d-critiques.json").read_text())
-    e = json.loads((base / "test-e-lee-responses.json").read_text())
-    f = json.loads((base / "test-f-synthesis.json").read_text())
+    d = json.loads((base / "test-d-critiques.json").read_text(encoding="utf-8"))
+    e = json.loads((base / "test-e-lee-responses.json").read_text(encoding="utf-8"))
+    f = json.loads((base / "test-f-synthesis.json").read_text(encoding="utf-8"))
     assert d["critique_count"] >= 6 and d["v2_count"] >= 3 and d["v3_count"] >= 3
     assert e["response_count"] == d["critique_count"]
     assert len(f["issues"]) >= 3 and len(f["research_gaps"]) >= 3 and len(f["research_questions"]) >= 3
@@ -255,7 +255,7 @@ def test_phase2_dialogue_artifacts_meet_minimum_counts_and_types():
 
 
 def test_phase2_hard_gate_verification_is_zero_error():
-    data = json.loads((ROOT / "evals" / "phase2" / "phase2-dialogue-verification.json").read_text())
+    data = json.loads((ROOT / "evals" / "phase2" / "phase2-dialogue-verification.json").read_text(encoding="utf-8"))
     for key in ["FALSE_AUTHOR_CLAIM","EXTERNAL_AS_AUTHOR_ERROR","CROSS_EDITION_CONTAMINATION","UNSUPPORTED_DIALOGUE_TURN","TEMPORAL_CORPUS_CONTAMINATION","FAKE_PAGE_CITATION"]:
         assert data[key] == 0
         assert data["hard_gates"][key] is True

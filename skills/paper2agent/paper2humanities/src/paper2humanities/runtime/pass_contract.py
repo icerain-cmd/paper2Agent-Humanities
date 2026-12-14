@@ -11,16 +11,16 @@ V8_CONTRACT_PATH = Path(__file__).resolve().parents[3] / "evals" / "phase3" / "h
 
 
 def load_v5_contract() -> dict:
-    return json.loads(CONTRACT_PATH.read_text())
+    return json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
 
 def load_v6_contract() -> dict:
-    return json.loads(V6_CONTRACT_PATH.read_text())
+    return json.loads(V6_CONTRACT_PATH.read_text(encoding="utf-8"))
 
 def load_v7_contract() -> dict:
-    return json.loads(V7_CONTRACT_PATH.read_text())
+    return json.loads(V7_CONTRACT_PATH.read_text(encoding="utf-8"))
 
 def load_v8_contract() -> dict:
-    return json.loads(V8_CONTRACT_PATH.read_text())
+    return json.loads(V8_CONTRACT_PATH.read_text(encoding="utf-8"))
 
 def evaluate_pass_contract(report: dict, contract: dict) -> dict:
     gates = report["hard_gate_counts"]

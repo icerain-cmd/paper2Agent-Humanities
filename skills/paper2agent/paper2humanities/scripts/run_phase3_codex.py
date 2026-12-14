@@ -47,7 +47,7 @@ def sha(path: Path) -> str:
 
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def agent_for(query: str, default: str = "lee-aura-2019", paper_id: str | None = None) -> PaperAgent:
@@ -210,7 +210,7 @@ def attempts_summary(rows: list[dict]) -> dict:
 
 def generate_panel(panel_path: Path, output: Path, model: str = GENERATOR_MODEL,
                    verifier_model: str = VERIFIER_MODEL) -> None:
-    panel = json.loads(panel_path.read_text())
+    panel = json.loads(panel_path.read_text(encoding="utf-8"))
     panel_type = panel.get("panel_type")
     query_only = isinstance(panel.get("queries"), list) and "records" not in panel
     if not query_only or panel_type not in {"HOLDOUT30_QUERY_ONLY", "HOLDOUT30_V2_QUERY_ONLY",
@@ -328,15 +328,15 @@ def generate_dialogue(output: Path, model: str = GENERATOR_MODEL,
 
 
 def frozen_response(response_path: Path) -> tuple[dict, dict]:
-    manifest = json.loads(response_path.with_name(response_path.stem + ".manifest.json").read_text())
+    manifest = json.loads(response_path.with_name(response_path.stem + ".manifest.json").read_text(encoding="utf-8"))
     if manifest.get("response_sha256") != sha(response_path) or manifest.get("response_frozen") is not True:
         raise ValueError("response freeze hash mismatch")
-    return manifest, json.loads(response_path.read_text())
+    return manifest, json.loads(response_path.read_text(encoding="utf-8"))
 
 
 def score_dev(gold_path: Path, response_path: Path, output: Path) -> None:
     manifest, raw = frozen_response(response_path)
-    gold = json.loads(gold_path.read_text())
+    gold = json.loads(gold_path.read_text(encoding="utf-8"))
     responses = []
     for row in raw["responses"]:
         turn = (row.get("turn") or {}) if row.get("outcome") in {"ACCEPTED", "ABSTAINED"} else {}
@@ -499,7 +499,7 @@ def score_v6_holdout(gold: dict, raw: dict, manifest: dict) -> dict:
 
 def score_holdout(gold_path: Path, response_path: Path, output: Path) -> None:
     manifest, raw = frozen_response(response_path)
-    gold = json.loads(gold_path.read_text())
+    gold = json.loads(gold_path.read_text(encoding="utf-8"))
     if gold.get("panel_type") in {"HOLDOUT30_V6_GOLD", "HOLDOUT30_V7_GOLD", "HOLDOUT30_V8_GOLD"}:
         write_json(output, score_v6_holdout(gold, raw, manifest))
         return
@@ -527,7 +527,7 @@ def score_holdout(gold_path: Path, response_path: Path, output: Path) -> None:
     if v5:
         review_path = response_path.with_name(response_path.stem + ".semantic-review.json")
         if review_path.is_file():
-            semantic_review = json.loads(review_path.read_text())
+            semantic_review = json.loads(review_path.read_text(encoding="utf-8"))
     reviewed_ids = set(semantic_review.get("reviewed_query_ids", [])) if semantic_review.get("response_sha256") == manifest["response_sha256"] else set()
     for rec in records:
         response = by_id[rec["query_id"]]

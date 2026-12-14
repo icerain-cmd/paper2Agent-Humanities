@@ -43,6 +43,16 @@ def infer_pdf_metadata(pdf_title, pdf_author, first_text):
         if candidates: author=candidates[0]
     return title[:300],author,doi
 
+def _replace_with_retry(source:Path,target:Path,attempts:int=20)->None:
+    """Atomic replace. On Windows os.replace fails with PermissionError while another
+    thread (API poller, progress callback) has the target open; retry briefly."""
+    for attempt in range(attempts):
+        try:
+            source.replace(target); return
+        except PermissionError:
+            if attempt==attempts-1: raise
+            time.sleep(0.01*(attempt+1))
+
 class PdfJobStatus(str, Enum):
     PDF_UPLOADED="PDF_UPLOADED"
     EXTRACTED="EXTRACTED"
@@ -87,7 +97,7 @@ class PdfIngestionService:
         temporary=p.with_name(p.name+"."+uuid.uuid4().hex+".tmp")
         try:
             temporary.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-            temporary.replace(p)
+            _replace_with_retry(temporary,p)
         finally:
             temporary.unlink(missing_ok=True)
     def _manifest(self,job_id:str):
@@ -362,6 +372,8 @@ class PdfIngestionService:
             "concepts":concepts,
             "statements":statements,
             "corpus_policy":{"forbidden_terms":[]},
+            # Do not inherit the Benjamin/Lee legacy alias table; add paper-specific aliases here.
+            "concept_aliases":{},
         }
         onboarding=self.onboarding.upload_json(agent,m["original_name"].rsplit(".",1)[0]+"-agent.json")
         validation=self.onboarding.validate(onboarding["onboarding_id"])

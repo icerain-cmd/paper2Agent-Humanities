@@ -109,18 +109,17 @@ def main() -> int:
             "gold_unsealed_after_response_sha256": True,
         }
         (run_dir / "manifest.json").write_text(
-            json.dumps(runtime_manifest, ensure_ascii=False, indent=2) + "\n"
-        )
+            json.dumps(runtime_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # Gold unseal: only after frozen response exists and manifest has recorded false.
-    gold = json.loads(gold_path.read_text())
-    responses = json.loads((run_dir / "responses.json").read_text())
+    gold = json.loads(gold_path.read_text(encoding="utf-8"))
+    responses = json.loads((run_dir / "responses.json").read_text(encoding="utf-8"))
     index = PaperEvidenceIndex.from_paper2skill_work(work, gold["paper_id"])
     validate_gold_panel(gold, index)
     score = score_panel(gold, responses, evaluation_scope="LIVE_BLIND_RUN")
     score["run_id"] = run_id
     score["response_artifact_sha256"] = response_sha
-    (run_dir / "score.json").write_text(json.dumps(score, ensure_ascii=False, indent=2) + "\n")
+    (run_dir / "score.json").write_text(json.dumps(score, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"run_dir": str(run_dir), **score}, ensure_ascii=False, indent=2))
     return 0
 

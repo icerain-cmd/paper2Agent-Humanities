@@ -234,7 +234,10 @@ details summary {{ font-size:8.5pt; margin-top:7px; }}
             raise RuntimeError("Playwright is required for PDF export") from exc
         target.parent.mkdir(parents=True,exist_ok=True)
         with sync_playwright() as p:
-            browser=p.chromium.launch(headless=True)
+            # GPU acceleration off: headless GPU rendering of large pages froze a
+            # Windows workstation; PDF export needs no GPU.
+            browser=p.chromium.launch(headless=True,args=["--disable-gpu","--disable-gpu-compositing",
+                                                         "--disable-features=Vulkan,SkiaGraphite"])
             page=browser.new_page()
             page.set_content(self.build_html(session),wait_until="load")
             page.emulate_media(media="print")

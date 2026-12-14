@@ -1,0 +1,149 @@
+"""Regression tests for: independent turn verification, evidence-span checking,
+Korean particle-aware retrieval with per-agent aliases, and closing-round preservation."""
+from pathlib import Path
+import json, sys
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"src"))
+
+from paper2humanities.debate import AgentRegistry, DebateEngine, DebateAction
+from paper2humanities.debate.orchestrator import DebateOrchestrator
+from paper2humanities.runtime.model_adapter import ModelAdapter, ModelResult
+from paper2humanities.runtime.retrieval import retrieve, _terms
+from paper2humanities.paper_agent import PaperAgent
+
+
+def _turn(payload, span=None, support="SEMANTICALLY_SUPPORTED"):
+    ev=payload["OWN_EVIDENCE"][0]
+    action=payload["INPUT_ACTION"]
+    st={"CRITIQUE":"CRITIQUE","RESPONSE":"INTERPRETATION","RESEARCH_QUESTION":"AI_SYNTHESIS",
+        "SYNTHESIS":"AI_SYNTHESIS"}.get(action,"INTERPRETATION")
+    return {
+        "text":"grounded turn","statement_type":st,"evidence_voice":ev["evidence_voice"],
+        "support_ids":[ev["statement_id"]],"pages":[ev["page"]],"relation_type":"QUALIFIES",
+        "actor_paper":payload["agent_identity"]["paper_id"],
+        "actor_edition_id":payload["agent_identity"]["edition_id"],"action":action,
+        "semantic_support":support,"evidence_sufficiency":"SUFFICIENT","qualification":None,
+        "evidence_span":ev["evidence_span"] if span is None else span,
+        "thesis":"thesis","target_claim":None if payload.get("opponent_context") is None else "target",
+        "stance_update":"MAINTAIN","unresolved_point":None,
+        "claims":[{"text":"grounded","statement_type":"INTERPRETATION","support_ids":[ev["statement_id"]]}],
+    }
+
+def _abstain(payload):
+    return {"text":"근거 부족","statement_type":"UNRESOLVED","evidence_voice":"UNKNOWN","support_ids":[],
+            "pages":[],"relation_type":"UNRESOLVED","actor_paper":payload["agent_identity"]["paper_id"],
+            "actor_edition_id":payload["agent_identity"]["edition_id"],"action":payload["INPUT_ACTION"],
+            "semantic_support":"UNSUPPORTED","evidence_span":None}
+
+class ScriptedAdapter(ModelAdapter):
+    """Generator always claims support; verifier behaviour is configurable."""
+    provider="fake"; model="fake"
+    def __init__(self, verifier="pass", span=None):
+        self.verifier, self.span, self.calls = verifier, span, []
+    def available(self): return True
+    def generate_typed_turn(self, *, system_contract, payload):
+        is_verifier=bool(payload.get("verification_only"))
+        self.calls.append("verify" if is_verifier else "generate")
+        if not is_verifier:
+            obj=_turn(payload, span=self.span)
+        elif self.verifier=="reject":
+            obj=_abstain(payload)
+        elif self.verifier=="partial":
+            obj={**payload["CANDIDATE_TURN"],"semantic_support":"PARTIALLY_SUPPORTED",
+                 "qualification":"second clause not in evidence"}
+        elif self.verifier=="crash":
+            raise RuntimeError("verifier runtime down")
+        else:
+            obj=dict(payload["CANDIDATE_TURN"])
+        return ModelResult(json.dumps(obj,ensure_ascii=False),self.provider,self.model,{},"x")
+
+def _engine(adapter, verify=True):
+    return DebateEngine(AgentRegistry(ROOT/"fixtures"),adapter,verify=verify)
+
+def _one_turn(adapter, verify=True):
+    engine=_engine(adapter, verify)
+    s=engine.create_session(["benjamin-artwork-v2","lee-aura-2019"],"아우라와 기술적 복제",2)
+    turn,trace=engine.step(s)
+    return turn,trace
+
+
+def test_verifier_runs_and_passes_supported_turn():
+    adapter=ScriptedAdapter("pass")
+    turn,trace=_one_turn(adapter)
+    assert adapter.calls==["generate","verify"]
+    assert turn.verification_status=="PASS" and turn.semantic_support=="SEMANTICALLY_SUPPORTED"
+    assert trace["independent_verification"]["status"]=="SEMANTICALLY_SUPPORTED"
+
+def test_verifier_rejection_blocks_self_reported_support():
+    turn,trace=_one_turn(ScriptedAdapter("reject"))
+    assert turn.verification_status=="REJECTED" and not turn.support_ids
+    assert trace["independent_verification"]["self_reported"]=="SEMANTICALLY_SUPPORTED"
+
+def test_verifier_partial_support_adds_qualification():
+    turn,_=_one_turn(ScriptedAdapter("partial"))
+    assert turn.verification_status=="PASS" and turn.semantic_support=="PARTIALLY_SUPPORTED"
+    assert "second clause" in turn.qualification
+
+def test_verifier_failure_fails_closed():
+    turn,trace=_one_turn(ScriptedAdapter("crash"))
+    assert turn.verification_status=="REJECTED"
+    assert trace["independent_verification"]["status"]=="UNAVAILABLE"
+
+def test_verify_can_be_disabled_explicitly():
+    adapter=ScriptedAdapter("reject")
+    turn,trace=_one_turn(adapter, verify=False)
+    assert adapter.calls==["generate"] and turn.verification_status=="PASS"
+    assert trace["independent_verification"]["status"]=="SKIPPED"
+
+def test_fabricated_evidence_span_is_rejected():
+    turn,trace=_one_turn(ScriptedAdapter("pass",span="원문에 없는 그럴듯한 문장을 지어냈다"))
+    assert turn.verification_status=="REJECTED"
+    assert "evidence_span" in trace["generation_or_verification_error"]
+
+
+def test_korean_particles_do_not_block_matching():
+    a=_terms("집구시는 기존 시구를 재배치한다", {})
+    b=_terms("집구시의 생성 원리", {})
+    assert "집구시" in a & b
+    assert "기존" in a and "시구" in a
+
+def _generic_agent(aliases):
+    data={"paper_id":"p","title":"t","author":"a","source":{"source_id":"s","sha256":"0"*64},
+          "concepts":[],"statements":[{"statement_id":"p-s001","statement_type":"AUTHOR_CLAIM",
+          "text":"집구시는 남의 시구를 모아 새 시를 이룬다.","paper_id":"p","source_id":"s","author":"a",
+          "page":3,"evidence_span":"집구시는 남의 시구를 모아","citation":"p.3","evidence_voice":"AUTHOR",
+          "review_status":"REVIEWED"}]}
+    if aliases is not None: data["concept_aliases"]=aliases
+    return data
+
+def test_new_paper_retrieval_with_particles_and_own_aliases(tmp_path):
+    path=tmp_path/"p-agent.json"
+    path.write_text(json.dumps(_generic_agent({"collage poetry":["집구","collage poem"]}),ensure_ascii=False),encoding="utf-8")
+    agent=PaperAgent.from_json(path)
+    hits,_=retrieve(agent,"집구시의 생성 방식은?")
+    assert [h.statement_id for h in hits]==["p-s001"]
+    hits,_=retrieve(agent,"How does a collage poem work?")
+    assert [h.statement_id for h in hits]==["p-s001"]
+
+def test_declared_empty_aliases_do_not_inherit_benjamin_table(tmp_path):
+    path=tmp_path/"p-agent.json"
+    path.write_text(json.dumps(_generic_agent({}),ensure_ascii=False),encoding="utf-8")
+    agent=PaperAgent.from_json(path)
+    assert agent.concept_aliases=={}
+    assert "aura" not in _terms("아우라", {})
+
+
+def test_every_turn_budget_keeps_a_closing_round():
+    o=DebateOrchestrator()
+    for n in (2,3):
+        for turns in range(2*n,22):
+            actions=[step[1] for step in o.plan(n,turns)][:turns]
+            assert actions.count(DebateAction.CLOSING)==n, (n,turns)
+            assert actions[-n:]==[DebateAction.CLOSING]*n, (n,turns)
+            assert actions[:n]==[DebateAction.POSITION]*n
+
+def test_cli_default_eight_turns_ends_with_closings():
+    engine=_engine(ScriptedAdapter("pass"))
+    s=engine.create_session(["benjamin-artwork-v2","lee-aura-2019"],"아우라와 기술적 복제",8)
+    engine.run(s)
+    assert [t.action.value for t in s.turns[-2:]]==["CLOSING","CLOSING"]

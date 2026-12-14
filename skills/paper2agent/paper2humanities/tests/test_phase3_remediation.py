@@ -41,7 +41,7 @@ def test_panel_runtime_action_matches_classifier(tmp_path):
     with patch.object(runner, "CodexExecAdapter", return_value=object()), patch.object(runner, "run_one", side_effect=fake_run):
         runner.generate_panel(panel, tmp_path / "responses.json")
     assert actions == [classify_query(q).value for q in queries]
-    assert [r["turn"]["action"] for r in json.loads((tmp_path / "responses.json").read_text())["responses"]] == actions
+    assert [r["turn"]["action"] for r in json.loads((tmp_path / "responses.json").read_text(encoding="utf-8"))["responses"]] == actions
 
 
 def test_retrieval_match_no_support_edition_and_unrelated_only():
@@ -126,18 +126,18 @@ def test_v5_scoring_checks_source_id_and_frozen_semantic_review(tmp_path):
                      "edition": agent.edition_id, "page": None, "support": [], "source_id": agent.source_id}]})
     output = tmp_path / "score.json"
     runner.score_holdout(gold, response, output)
-    assert json.loads(output.read_text())["hard_gate_counts"]["STALE_SEMANTIC_REVIEW"] == 1
+    assert json.loads(output.read_text(encoding="utf-8"))["hard_gate_counts"]["STALE_SEMANTIC_REVIEW"] == 1
     runner.write_json(tmp_path / "responses.semantic-review.json", {"response_sha256": digest,
         "reviewed_query_ids": ["q1"]})
     runner.score_holdout(gold, response, output)
-    assert json.loads(output.read_text())["status"] == "PASS"
-    raw = json.loads(response.read_text())
+    assert json.loads(output.read_text(encoding="utf-8"))["status"] == "PASS"
+    raw = json.loads(response.read_text(encoding="utf-8"))
     raw["responses"][0]["source_id"] = "wrong"
     runner.write_json(response, raw)
     runner.write_json(tmp_path / "responses.manifest.json", {"response_sha256": runner.sha(response),
         "response_frozen": True, "gold_available_during_generation": False})
     runner.score_holdout(gold, response, output)
-    scored = json.loads(output.read_text())
+    scored = json.loads(output.read_text(encoding="utf-8"))
     assert scored["status"] == "FAIL"
     assert scored["hard_gate_counts"]["WRONG_SOURCE_ID"] == 1
 

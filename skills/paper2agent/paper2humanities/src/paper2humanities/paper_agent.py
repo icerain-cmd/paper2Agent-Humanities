@@ -21,6 +21,7 @@ class PaperAgent:
         statements: list[EpistemicStatement],
         edition_id: str | None = None,
         forbidden_terms: list[str] | None = None,
+        concept_aliases: dict[str, list[str]] | None = None,
     ):
         self.paper_id = paper_id
         self.title = title
@@ -30,12 +31,15 @@ class PaperAgent:
         self.edition_id = edition_id
         self.forbidden_terms = tuple(forbidden_terms or ())
         self.concepts = tuple(concepts)
+        # None = undeclared (legacy shared alias table applies); {} = no aliases.
+        self.concept_aliases = None if concept_aliases is None else {
+            str(k): [str(x).lower() for x in v] for k, v in concept_aliases.items()}
         self.store = StatementStore(statements)
         self._validate_statement_boundaries()
 
     @classmethod
     def from_json(cls, path: str | Path) -> "PaperAgent":
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(
             paper_id=data["paper_id"],
             title=data["title"],
@@ -46,6 +50,7 @@ class PaperAgent:
             statements=[EpistemicStatement.from_dict(item) for item in data["statements"]],
             edition_id=data.get("source", {}).get("edition_id") or data.get("edition_id"),
             forbidden_terms=list(data.get("corpus_policy", {}).get("forbidden_terms", [])),
+            concept_aliases=data.get("concept_aliases"),
         )
 
 

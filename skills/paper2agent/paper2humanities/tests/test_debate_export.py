@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 import json, sys, tempfile
 import fitz
@@ -63,6 +64,7 @@ def make_session():
     return s
 
 def test_markdown_json_and_pdf_export():
+    pytest.importorskip("playwright.sync_api", reason="PDF export requires Playwright")
     with tempfile.TemporaryDirectory() as td:
         td=Path(td)
         store=SQLiteSessionStore(td/"test.db")

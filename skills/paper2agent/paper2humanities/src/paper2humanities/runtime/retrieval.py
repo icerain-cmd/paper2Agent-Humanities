@@ -1,38 +1,45 @@
 from __future__ import annotations
 from dataclasses import dataclass
-import math, re
+import json, math, re
+from pathlib import Path
 from collections import Counter
 from ..paper_agent import PaperAgent
 from ..schema import StatementType
 
 TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_-]*|[가-힣]{2,}")
-ALIASES = {
-    "first technology": {"첫째 기술", "첫 번째 기술", "제1기술", "erste technik", "first technology"},
-    "second technology": {"둘째 기술", "두 번째 기술", "제2기술", "zweite technik", "second technology"},
-    "third technology": {"제3기술", "third technology"},
-    "human deployment": {"인간을 투입", "인간 투입", "사람을 사용", "인간을 사용", "mensch", "einsetzt", "einsetzen", "human deployment", "deploy the human", "human use"},
-    "cult value": {"제의가치", "제의 가치", "kultwert", "cult value"},
-    "exhibition value": {"전시가치", "전시 가치", "ausstellungswert", "exhibition value"},
-    "social function": {"사회적 기능", "사회 기능", "funktion der heutigen kunst", "social function", "socially decisive function"},
-    "interplay": {"자연과 인류의 상호작용", "자연과 인간의 상호작용", "상호작용", "zusammenspiel", "natur und menschheit", "interplay", "nature and humanity"},
-    "reception": {"수용", "rezeption", "reception"},
-    "polar accents": {"두 극", "극", "polare", "polar accents"},
-    "contemporary art": {"현대 예술", "현대예술", "heutigen kunst", "contemporary art"},
-    "aura": {"아우라","aura"},
-    "authenticity": {"진정성","진품성","echtheit","authenticity"},
-    "distraction": {"정신분산","zerstreuung","distraction"},
-    "immersion": {"정신몰입","몰입","immersion"},
-    "play": {"유희","놀이","spiel","play"},
-    "trust": {"신뢰화","trust"},
-    "transparency": {"투명화","transparency"},
-    "film": {"영화", "film", "kino", "cinema"},
-    "audience": {"관객", "publikum", "public", "audience"},
-    "examiner": {"시험관", "평가자", "examinator", "examiner", "begutachtende"},
-    "attention": {"주의집중", "aufmerksamkeit", "attention"},
-    "distance": {"거리", "ferne", "distance"},
-    "benjamin technology theory": {"벤야민 기술론", "벤야민의 기술론", "벤야민의 기술", "외부 인용", "기술론 인용", "제2기술", "제2의 기술", "둘째 기술", "second technology", "zweite technik"},
-    "computer internet origin": {"컴퓨터·인터넷 기점", "컴퓨터 인터넷 기점", "컴퓨터·인터넷 기점 설정", "컴퓨터 인터넷 기점 설정", "컴퓨터와 인터넷의 발명", "컴퓨터와 인터넷의 등장", "컴퓨터와 인터넷", "computer and internet"},
-}
+_LEGACY_ALIAS_PATH = Path(__file__).resolve().parents[3] / "fixtures" / "concept-aliases.json"
+
+def _load_legacy_aliases() -> dict[str, frozenset[str]]:
+    try:
+        data = json.loads(_LEGACY_ALIAS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: frozenset(v) for k, v in (data.get("aliases") or {}).items()}
+
+# Kept for backward compatibility; the table now lives in fixtures/concept-aliases.json.
+ALIASES = _load_legacy_aliases()
+
+# Korean particles/copula endings stripped to add a stem term ("집구시는" -> "집구시").
+# The surface token is always kept, so exact matches still score.
+_KO_SUFFIXES = tuple(sorted({
+    "으로서", "으로써", "에서는", "에게서", "이라는", "이라고", "에서의", "으로의",
+    "라는", "라고", "으로", "에서", "에게", "까지", "부터", "처럼", "보다", "과의", "와의",
+    "에는", "에도", "이란", "이며", "이고", "이다", "만이", "들이", "들은", "들의", "들을",
+    "은", "는", "이", "가", "을", "를", "의", "에", "와", "과", "도", "만", "로", "란", "들",
+}, key=len, reverse=True))
+
+def _ko_stem(token: str) -> str | None:
+    for suffix in _KO_SUFFIXES:
+        if token.endswith(suffix) and len(token) - len(suffix) >= 2:
+            return token[: -len(suffix)]
+    return None
+
+def agent_aliases(agent) -> dict[str, frozenset[str]]:
+    """Per-agent aliases (agent JSON `concept_aliases`); legacy table only when undeclared."""
+    own = getattr(agent, "concept_aliases", None)
+    if own is None:
+        return ALIASES
+    return {k: frozenset(v) for k, v in own.items()}
 @dataclass(frozen=True)
 class RetrievalHit:
     statement_id: str
@@ -42,12 +49,18 @@ class RetrievalHit:
     page: int | None
     evidence_span: str | None
 
-def _terms(text: str) -> set[str]:
-    t={m.group(0).lower() for m in TOKEN.finditer(text)}
+def _terms(text: str, aliases: dict | None = None) -> set[str]:
+    t=set()
+    for m in TOKEN.finditer(text):
+        tok=m.group(0).lower()
+        t.add(tok)
+        if "가" <= tok[0] <= "힣":
+            stem=_ko_stem(tok)
+            if stem: t.add(stem)
     low=text.lower()
-    for key,vals in ALIASES.items():
+    for key,vals in (ALIASES if aliases is None else aliases).items():
         if any(v in low for v in vals):
-            t |= vals | {key}
+            t |= set(vals) | {key}
     return t
 
 def retrieve(agent: PaperAgent, query: str, limit: int=6, action: str="SOURCE_RETRIEVAL") -> tuple[list[RetrievalHit], dict]:
@@ -60,13 +73,14 @@ def retrieve(agent: PaperAgent, query: str, limit: int=6, action: str="SOURCE_RE
                     "candidate_scores": {}, "selected_statement_ids": [],
                     "selected_evidence": [], "rejected_candidates": [],
                     "reason": "EDITION_MISMATCH"}
-    q=_terms(query)
+    aliases=agent_aliases(agent)
+    q=_terms(query,aliases)
     rows=[]
     docs=list(agent.store.values())
     df=Counter()
     doc_terms={}
     for s in docs:
-        terms=_terms(" ".join(filter(None,[s.text,s.evidence_span,s.section])))
+        terms=_terms(" ".join(filter(None,[s.text,s.evidence_span,s.section])),aliases)
         doc_terms[s.statement_id]=terms
         for x in terms: df[x]+=1
     n=max(1,len(docs))

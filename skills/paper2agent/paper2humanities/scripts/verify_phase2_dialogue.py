@@ -14,7 +14,7 @@ from paper2humanities import (
 
 LATER_LEE_TERMS=["아투라","기계세","Mechanocene","기술생성시대","공진주체 WE","마찰의 투명성","생성 아우라"]
 
-def load(p): return json.loads(Path(p).read_text())
+def load(p): return json.loads(Path(p).read_text(encoding="utf-8"))
 
 def build_index(agent, work):
     if agent.edition_id:
@@ -153,7 +153,7 @@ def main():
             "SEMANTIC_REVIEW_STALE":stale_review==0,
         }
     }
-    Path(args.output).write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
+    Path(args.output).write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 0 if all(result["hard_gates"].values()) and all(result[x]=="PASS" for x in ["TEST_D","TEST_E","TEST_F"]) else 1
 

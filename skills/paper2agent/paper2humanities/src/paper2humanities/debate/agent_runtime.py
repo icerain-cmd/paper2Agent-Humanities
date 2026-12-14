@@ -59,6 +59,54 @@ CRITIQUE uses statement_type CRITIQUE; RESPONSE uses INTERPRETATION; RESEARCH_QU
 INTERPRETATION uses INTERPRETATION. Split grounded claims into claim-level entries.
 """
 
+VERIFIER_CONTRACT="""You are an independent evidence verifier, not the debater.
+You receive CANDIDATE_TURN and only the evidence it cites (CITED_EVIDENCE). Ignore the debate history and use no
+outside knowledge. Judge whether every substantive claim in CANDIDATE_TURN.text is supported by CITED_EVIDENCE.
+- If fully supported: return CANDIDATE_TURN unchanged with semantic_support SEMANTICALLY_SUPPORTED.
+- If supported only with limits: return it unchanged with semantic_support PARTIALLY_SUPPORTED and a qualification
+  naming the unsupported part.
+- If a claim overstates or is not supported, or the turn presents interpretation as the author's own claim:
+  return an UNRESOLVED turn (same action and actor fields, empty support_ids and pages, UNKNOWN voice,
+  null evidence_span, UNSUPPORTED semantic_support, UNRESOLVED relation_type, null qualification).
+Do not rewrite the text. Do not add evidence."""
+
+def _norm_ws(text:str)->str:
+    return " ".join((text or "").split())
+
+def _span_matches_evidence(span:str|None, cited:list[dict])->bool:
+    """The turn's evidence_span must be copied from a cited statement's stored span."""
+    span=_norm_ws(span)
+    if not span:
+        return False
+    for ev in cited:
+        stored=_norm_ws(ev.get("evidence_span"))
+        if not stored:
+            continue
+        if span==stored or (len(span)>=8 and span in stored):
+            return True
+    return False
+
+def verify_turn_independently(adapter, agent, input_action:str, raw:dict, cited:list[dict]):
+    """Second, history-free model call that judges support. Returns (status, qualification, verdict)."""
+    payload={
+        "agent_identity":{"paper_id":agent.paper_id,"author":agent.author,"title":agent.title,
+                          "edition_id":agent.edition_id},
+        "INPUT_ACTION":input_action,
+        "CANDIDATE_TURN":raw,
+        "CITED_EVIDENCE":cited,
+        # Same key the generator receives, restricted to the cited statements.
+        "OWN_EVIDENCE":cited,
+        "opponent_context":None,
+        "verification_only":True,
+    }
+    result=adapter.generate_typed_turn(system_contract=VERIFIER_CONTRACT,payload=payload)
+    verdict=validate_typed_turn(json.loads(result.text))
+    if verdict["statement_type"]=="UNRESOLVED" or verdict["semantic_support"] in {"OVERSTATED","UNSUPPORTED"}:
+        return "UNSUPPORTED",verdict.get("qualification"),verdict
+    if verdict["semantic_support"]=="PARTIALLY_SUPPORTED":
+        return "PARTIALLY_SUPPORTED",(verdict.get("qualification") or "verifier: partially supported"),verdict
+    return "SEMANTICALLY_SUPPORTED",None,verdict
+
 def _eojeol_count(text:str)->int:
     return len([x for x in re.split(r"\s+",text.strip()) if x])
 
@@ -80,7 +128,7 @@ def _latest_own_thesis(session,agent_id):
             return turn.thesis
     return None
 
-def generate_debate_turn(adapter, agent, session, action: DebateAction, targets: list[str]):
+def generate_debate_turn(adapter, agent, session, action: DebateAction, targets: list[str], verify: bool=True):
     opponent=_latest_turn_by(session,targets) or (session.turns[-1] if session.turns else None)
     opponent_text=opponent.text if opponent else None
     query=build_retrieval_query(session.topic,session.active_issue,opponent_text,action.value)
@@ -131,6 +179,8 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
         pages=sorted({allowed[s]["page"] for s in raw["support_ids"]})
         if sorted(raw["pages"])!=pages:
             raise ValueError("page/support mismatch")
+        if not _span_matches_evidence(raw.get("evidence_span"),[allowed[s] for s in raw["support_ids"]]):
+            raise ValueError("evidence_span is not copied from the cited evidence")
         thesis=(raw.get("thesis") or "").strip()
         target_claim=(raw.get("target_claim") or "").strip()
         stance=raw.get("stance_update")
@@ -180,11 +230,39 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
                 stance_update="NARROW",unresolved_point=session.active_issue or session.topic,
             ),trace
 
+    semantic_support=raw["semantic_support"]
+    qualification=raw.get("qualification")
+    if verify:
+        # The generator's own semantic_support is a self-assessment; publication
+        # depends on a separate, history-free verifier call (fail closed).
+        try:
+            status,verifier_note,verdict=verify_turn_independently(adapter,agent,input_action,raw,ev)
+        except Exception as exc:
+            status,verifier_note,verdict="UNAVAILABLE",f"{type(exc).__name__}: {exc}",None
+        trace={**trace,"independent_verification":{
+            "status":status,"self_reported":raw["semantic_support"],"note":verifier_note}}
+        if status in {"UNSUPPORTED","UNAVAILABLE"}:
+            return DebateTurn(
+                turn_id=f"turn-{session.current_turn+1:03d}",speaker_agent_id=agent.paper_id,
+                target_agent_ids=targets,action=action,
+                text="이 턴은 독립 근거 검증을 통과하지 못해 발언을 보류합니다.",
+                support_ids=[],pages=[],evidence=[],semantic_support="UNSUPPORTED",
+                qualification=("independent verifier: "+(verifier_note or status)),
+                context_turn_ids=[opponent.turn_id] if opponent else [],verification_status="REJECTED",
+                thesis=None,target_claim=opponent_text,stance_update="NARROW",
+                unresolved_point=session.active_issue or session.topic,
+            ),trace
+        semantic_support=status
+        if status=="PARTIALLY_SUPPORTED":
+            qualification=verifier_note if not qualification else f"{qualification} / {verifier_note}"
+    else:
+        trace={**trace,"independent_verification":{"status":"SKIPPED","self_reported":raw["semantic_support"]}}
+
     return DebateTurn(
         turn_id=f"turn-{session.current_turn+1:03d}",speaker_agent_id=agent.paper_id,
         target_agent_ids=targets,action=action,text=raw["text"],
         support_ids=list(raw["support_ids"]),pages=list(raw["pages"]),evidence=ev,
-        semantic_support=raw["semantic_support"],qualification=raw.get("qualification"),
+        semantic_support=semantic_support,qualification=qualification,
         context_turn_ids=[opponent.turn_id] if opponent else [],verification_status="PASS",
         thesis=raw.get("thesis"),target_claim=raw.get("target_claim"),
         stance_update=raw.get("stance_update"),unresolved_point=raw.get("unresolved_point"),

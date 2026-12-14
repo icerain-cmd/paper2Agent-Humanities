@@ -3,6 +3,7 @@ from pathlib import Path
 from threading import RLock
 from datetime import datetime, timezone
 import json, sqlite3
+from contextlib import contextmanager
 
 from ..debate.models import DebateSession
 
@@ -17,12 +18,19 @@ class SQLiteSessionStore:
         self._init_db()
         self.mark_running_interrupted()
 
+    @contextmanager
     def _connect(self):
+        # sqlite3's own context manager commits but never closes. Close explicitly so
+        # the database file is released (required on Windows for cleanup/moves).
         conn=sqlite3.connect(self.db_path,timeout=30,check_same_thread=False)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
-        conn.row_factory=sqlite3.Row
-        return conn
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.row_factory=sqlite3.Row
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_db(self):
         with self._lock,self._connect() as c:

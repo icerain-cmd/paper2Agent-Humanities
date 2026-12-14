@@ -31,7 +31,7 @@ class PaperEvidenceIndex:
         edition: SourceEdition | None = None,
     ) -> "PaperEvidenceIndex":
         work = Path(work_dir)
-        inventory = json.loads((work / "inventory.json").read_text())
+        inventory = json.loads((work / "inventory.json").read_text(encoding="utf-8"))
         sources = inventory["sources"]
         if source_id is None:
             if len(sources) != 1:
@@ -43,7 +43,7 @@ class PaperEvidenceIndex:
         doc = work / "documents" / source_id
         pages: dict[int, str] = {}
         for page_file in sorted((doc / "pages").glob("page-*.json")):
-            state = json.loads(page_file.read_text())
+            state = json.loads(page_file.read_text(encoding="utf-8"))
             if not state.get("reviewed"):
                 raise ProvenanceError(f"unreviewed Paper2Skill page: {state.get('page')}")
             pages[int(state["page"])] = "\n".join(

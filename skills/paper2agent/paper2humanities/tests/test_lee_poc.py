@@ -16,7 +16,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 def load():
     agent = PaperAgent.from_json(FIXTURES / "lee-aura-2019-agent.json")
     index = PaperEvidenceIndex.from_dict(
-        json.loads((FIXTURES / "lee-aura-2019-evidence-index.json").read_text())
+        json.loads((FIXTURES / "lee-aura-2019-evidence-index.json").read_text(encoding="utf-8"))
     )
     return agent, index
 

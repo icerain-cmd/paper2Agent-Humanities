@@ -22,8 +22,8 @@ def main() -> int:
     parser.add_argument("--report", default=str(ROOT / "evals" / "lee-aura-2019-evaluation-report.json"))
     args = parser.parse_args()
 
-    gold = json.loads(Path(args.gold).read_text())
-    responses = json.loads(Path(args.responses).read_text())
+    gold = json.loads(Path(args.gold).read_text(encoding="utf-8"))
+    responses = json.loads(Path(args.responses).read_text(encoding="utf-8"))
     index = PaperEvidenceIndex.from_paper2skill_work(args.work, gold["paper_id"])
     if index.source_sha256 != gold["source_sha256"]:
         raise SystemExit("source SHA-256 does not match gold panel")
@@ -31,7 +31,7 @@ def main() -> int:
     gold_report = validate_gold_panel(gold, index)
     report = score_panel(gold, responses, evaluation_scope="COMMITTED_BLIND_RESPONSE_SET")
     report["gold_review"] = gold_report
-    Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+    Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     gates = report["hard_gates"]
     return 0 if all(gates.values()) else 1

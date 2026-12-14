@@ -57,14 +57,14 @@ def sha256_file(path: Path) -> str:
 
 
 def build_runtime_source(work: Path, output: Path) -> dict[str, Any]:
-    inv = json.loads((work / "inventory.json").read_text())
+    inv = json.loads((work / "inventory.json").read_text(encoding="utf-8"))
     if len(inv["sources"]) != 1:
         raise ValueError("live Phase-2 Lee runtime expects exactly one source")
     src = inv["sources"][0]
     doc = work / "documents" / src["id"]
     pages = []
     for page_file in sorted((doc / "pages").glob("page-*.json")):
-        page = json.loads(page_file.read_text())
+        page = json.loads(page_file.read_text(encoding="utf-8"))
         if not page.get("reviewed"):
             raise ValueError(f"unreviewed page in live runtime source: {page.get('page')}")
         pages.append({
@@ -85,7 +85,7 @@ def build_runtime_source(work: Path, output: Path) -> dict[str, Any]:
         "source_sha256": src["sha256"],
         "pages": pages,
     }
-    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return payload
 
 

@@ -72,7 +72,7 @@ def test_registry_discovers_new_canonical_agent_without_code_change():
     src=ROOT/"fixtures"/"lee-aura-2019-agent.json"
     with tempfile.TemporaryDirectory() as td:
         d=Path(td)
-        data=json.loads(src.read_text())
+        data=json.loads(src.read_text(encoding="utf-8"))
         data["paper_id"]="generic-test-paper"
         data["title"]="Generic Test Paper"
         data["author"]="Generic Scholar"
@@ -83,7 +83,7 @@ def test_registry_discovers_new_canonical_agent_without_code_change():
                 s["paper_id"]="generic-test-paper"
             if s.get("source_id"):
                 s["source_id"]="s-generic-test"
-        (d/"generic-test-paper-agent.json").write_text(json.dumps(data,ensure_ascii=False))
+        (d/"generic-test-paper-agent.json").write_text(json.dumps(data,ensure_ascii=False), encoding="utf-8")
         reg=AgentRegistry(d)
         assert reg.ids()==("generic-test-paper",)
         desc=reg.describe()[0]
@@ -96,7 +96,7 @@ def test_registry_reports_rejected_agent_files():
     from pathlib import Path
     with tempfile.TemporaryDirectory() as td:
         d=Path(td)
-        (d/"broken-agent.json").write_text("{not json")
+        (d/"broken-agent.json").write_text("{not json", encoding="utf-8")
         reg=AgentRegistry(d)
         diag=reg.diagnostics()
         assert diag["loaded"]==0

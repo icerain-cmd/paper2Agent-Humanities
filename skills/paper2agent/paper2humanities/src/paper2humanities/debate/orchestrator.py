@@ -49,12 +49,31 @@ def _three_agent_plan(max_turns:int):
     ]
     return short if max_turns<=9 else standard if max_turns<=15 else deep
 
+def _fit_plan(plan, max_turns:int, n:int):
+    """Truncate a plan without losing the closing round.
+
+    Plain truncation dropped every CLOSING for e.g. 2 agents x 8 turns (the CLI
+    default) or 3 agents x 10-12 turns. Reserve the last turns for CLOSING (one per
+    agent when the budget allows, at least one turn of each agent's POSITION first)
+    and fill the remainder with the plan's body in order.
+    """
+    if max_turns>=len(plan):
+        return plan
+    closings=[step for step in plan if step[1]==DebateAction.CLOSING]
+    body=[step for step in plan if step[1]!=DebateAction.CLOSING]
+    closing_slots=min(len(closings),max(0,max_turns-n))
+    return body[:max_turns-closing_slots]+closings[:closing_slots]
+
 class DebateOrchestrator:
-    def next_assignment(self, session: DebateSession):
-        n=len(session.participant_ids)
+    def plan(self, n:int, max_turns:int):
         if n not in (2,3):
             raise ValueError("Debate Protocol V2 supports exactly 2 or 3 agents")
-        plan=_two_agent_plan(session.max_turns) if n==2 else _three_agent_plan(session.max_turns)
+        full=_two_agent_plan(max_turns) if n==2 else _three_agent_plan(max_turns)
+        return _fit_plan(full,max_turns,n)
+
+    def next_assignment(self, session: DebateSession):
+        n=len(session.participant_ids)
+        plan=self.plan(n,session.max_turns)
         idx=session.current_turn
         if idx<len(plan):
             speaker_idx,action,target_indices=plan[idx]
