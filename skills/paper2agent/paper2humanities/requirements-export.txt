@@ -1,0 +1,4 @@
+# Optional: PDF export of debates (Markdown/HTML/JSON export works without this).
+# After installing, run once:  python -m playwright install chromium
+-r requirements.txt
+playwright>=1.40

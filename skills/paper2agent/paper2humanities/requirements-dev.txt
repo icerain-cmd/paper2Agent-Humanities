@@ -1,0 +1,6 @@
+# Tests: python -m pytest tests
+-r requirements.txt
+pytest>=8
+httpx>=0.27
+pymupdf>=1.24
+# One UI test also needs Node.js (`node` on PATH).
