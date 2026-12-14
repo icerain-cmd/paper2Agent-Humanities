@@ -89,5 +89,8 @@ class AgentRegistry:
                 "source_file":self._paths[a.paper_id].name,
                 "origin":self._origins[a.paper_id],
                 "can_disable":self._origins[a.paper_id]=="registered",
+                "full_text_pages":len(a.page_corpus.pages) if a.page_corpus else 0,
+                "full_text_passages":len(a.page_corpus.passages) if a.page_corpus else 0,
+                "full_text_problem":a.page_corpus_problem,
             })
         return rows

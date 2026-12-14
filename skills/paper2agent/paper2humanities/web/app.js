@@ -93,7 +93,7 @@ function addIntervention(d){
 function addTurn(t){
   removeThinking();
   const wrap=document.createElement("article");wrap.className="turn-card";
-  const ev=(t.evidence||[]).map(e=>'<div class="evidence-item"><div class="evidence-title">'+escapeHtml(e.statement_id)+' · p.'+e.page+'</div><div class="evidence-span">'+escapeHtml(e.evidence_span||e.text||"")+'</div></div>').join("");
+  const ev=(t.evidence||[]).map(e=>'<div class="evidence-item"><div class="evidence-title">'+escapeHtml(e.statement_id)+' · p.'+e.page+(e.printed_page?' (인쇄 p.'+e.printed_page+')':'')+(e.review_status==="UNREVIEWED"?' · <span class="unreviewed">미검토 원문 구절</span>':'')+'</div><div class="evidence-span">'+escapeHtml(e.evidence_span||e.text||"")+'</div></div>').join("");
   const meta=(t.thesis||t.target_claim||t.stance_update||t.unresolved_point)?'<div class="argument-meta">'+
     (t.thesis?'<div><strong>Thesis</strong> '+escapeHtml(t.thesis)+'</div>':'')+
     (t.target_claim?'<div class="target-claim"><strong>Target claim</strong> '+escapeHtml(t.target_claim)+'</div>':'')+

@@ -38,6 +38,8 @@ class DebateTurn:
     stance_update: str | None = None
     unresolved_point: str | None = None
     verifier_note: str | None = None
+    # Support IDs that are unreviewed full-text passages (not researcher-approved statements).
+    unreviewed_support_ids: list[str] = field(default_factory=list)
 
     def to_dict(self):
         d=asdict(self)
@@ -64,6 +66,7 @@ class DebateTurn:
             stance_update=data.get("stance_update"),
             unresolved_point=data.get("unresolved_point"),
             verifier_note=data.get("verifier_note"),
+            unreviewed_support_ids=list(data.get("unreviewed_support_ids") or []),
         )
 
 @dataclass

@@ -338,6 +338,11 @@ class PdfIngestionService:
         candidates=self._read(self._candidates_path(job_id))
         approved=[c for c in candidates if c.get("decision")=="APPROVED"]
         if not approved: raise ValueError("at least one approved candidate is required")
+        from ..page_corpus import PageCorpus
+        corpus=PageCorpus(meta["paper_id"],m["source_pdf_sha256"],self._read(self._pages_path(job_id)))
+        def citation(pdf_page):
+            printed=corpus.printed_page(pdf_page)
+            return f"PDF p.{pdf_page} (printed p.{printed})" if printed else f"PDF p.{pdf_page}"
         statements=[]
         for i,c in enumerate(approved,1):
             ctype=c["statement_type"]
@@ -353,7 +358,7 @@ class PdfIngestionService:
                 "page":c["pdf_page"],
                 "section":None,
                 "evidence_span":c["evidence_span"],
-                "citation":f"PDF p.{c['pdf_page']}",
+                "citation":citation(c["pdf_page"]),
                 "edition_id":None,
                 "evidence_voice":voice,
                 "review_status":"REVIEWED",
@@ -382,6 +387,9 @@ class PdfIngestionService:
             "corpus_policy":{"forbidden_terms":[]},
             # Do not inherit the Benjamin/Lee legacy alias table; add paper-specific aliases here.
             "concept_aliases":{},
+            # Full text for whole-paper search. Passages from it stay UNREVIEWED and can
+            # never ground an AUTHOR_CLAIM/SOURCE_QUOTE; approved statements remain primary.
+            "page_corpus":corpus.to_dict(),
         }
         onboarding=self.onboarding.upload_json(agent,m["original_name"].rsplit(".",1)[0]+"-agent.json")
         validation=self.onboarding.validate(onboarding["onboarding_id"])

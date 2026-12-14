@@ -26,9 +26,15 @@ def main():
         print(f"\n[{session.current_turn}/{session.max_turns}] {turn.speaker_agent_id} · {turn.action.value}")
         print(turn.text)
         if turn.support_ids:
-            page_by_id = {ev["statement_id"]: ev["page"] for ev in turn.evidence}
-            citations = [f"{sid}@p{page_by_id[sid]}" if sid in page_by_id else f"{sid}@unresolved"
-                         for sid in turn.support_ids]
+            ev_by_id = {ev["statement_id"]: ev for ev in turn.evidence}
+            def cite(sid):
+                ev = ev_by_id.get(sid)
+                if ev is None:
+                    return f"{sid}@unresolved"
+                printed = f"(printed p.{ev['printed_page']})" if ev.get("printed_page") else ""
+                unreviewed = " [unreviewed passage]" if ev.get("review_status") == "UNREVIEWED" else ""
+                return f"{sid}@p{ev['page']}{printed}{unreviewed}"
+            citations = [cite(sid) for sid in turn.support_ids]
             print("  evidence:", ", ".join(citations))
             print(f"  verification: {turn.verification_status}")
             if turn.verifier_note:

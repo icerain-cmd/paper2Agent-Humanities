@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .provenance import PaperEvidenceIndex, StatementStore, unsupported_author_claims
 from .schema import EpistemicStatement, StatementType
+from .page_corpus import PageCorpus, load_page_corpus
 
 
 class PaperAgent:
@@ -22,6 +23,7 @@ class PaperAgent:
         edition_id: str | None = None,
         forbidden_terms: list[str] | None = None,
         concept_aliases: dict[str, list[str]] | None = None,
+        page_corpus: PageCorpus | None = None,
     ):
         self.paper_id = paper_id
         self.title = title
@@ -35,12 +37,16 @@ class PaperAgent:
         self.concept_aliases = None if concept_aliases is None else {
             str(k): [str(x).lower() for x in v] for k, v in concept_aliases.items()}
         self.store = StatementStore(statements)
+        # Optional full text (unreviewed passages); see page_corpus.py.
+        self.page_corpus = page_corpus
+        self.page_corpus_problem: str | None = None
         self._validate_statement_boundaries()
 
     @classmethod
     def from_json(cls, path: str | Path) -> "PaperAgent":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return cls(
+        corpus, problem = load_page_corpus(data, Path(path))
+        agent = cls(
             paper_id=data["paper_id"],
             title=data["title"],
             author=data["author"],
@@ -51,7 +57,10 @@ class PaperAgent:
             edition_id=data.get("source", {}).get("edition_id") or data.get("edition_id"),
             forbidden_terms=list(data.get("corpus_policy", {}).get("forbidden_terms", [])),
             concept_aliases=data.get("concept_aliases"),
+            page_corpus=corpus,
         )
+        agent.page_corpus_problem = problem
+        return agent
 
 
     def _validate_statement_boundaries(self) -> None:
