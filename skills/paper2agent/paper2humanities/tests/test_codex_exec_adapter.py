@@ -112,3 +112,17 @@ def test_multiline_korean_prompt_survives_stdin_round_trip(tmp_path):
         result = adapter.generate_typed_turn(system_contract="bounded", payload=payload)
     echoed = json.loads(result.text)["text"]
     assert '집구시는 \\"인용\\"과\\n줄바꿈 & | < > ^ %' in echoed
+
+
+def test_resolved_executable_path_is_executed():
+    """Windows: availability used shutil.which but execution used the bare name, so
+    codex.cmd was found but not runnable (FileNotFoundError)."""
+    calls = []
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        Path(argv[argv.index("-o") + 1]).write_text(json.dumps(TURN), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    with patch("paper2humanities.runtime.model_adapter.shutil.which", return_value=r"D:\\npm\\codex.CMD"), \
+         patch("paper2humanities.runtime.model_adapter.subprocess.run", side_effect=fake_run):
+        CodexExecAdapter().generate_typed_turn(system_contract="bounded", payload={})
+    assert calls[0][0] == r"D:\\npm\\codex.CMD"

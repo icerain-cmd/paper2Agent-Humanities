@@ -40,6 +40,9 @@ class DebateTurn:
     verifier_note: str | None = None
     # Support IDs that are unreviewed full-text passages (not researcher-approved statements).
     unreviewed_support_ids: list[str] = field(default_factory=list)
+    # For REJECTED turns: the candidate that was withheld (text, thesis, support), kept for audit.
+    # It is never published as the turn's text.
+    withheld_candidate: dict[str, Any] | None = None
 
     def to_dict(self):
         d=asdict(self)
@@ -67,6 +70,7 @@ class DebateTurn:
             unresolved_point=data.get("unresolved_point"),
             verifier_note=data.get("verifier_note"),
             unreviewed_support_ids=list(data.get("unreviewed_support_ids") or []),
+            withheld_candidate=data.get("withheld_candidate"),
         )
 
 @dataclass

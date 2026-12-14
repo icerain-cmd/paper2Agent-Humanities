@@ -43,6 +43,8 @@ def main():
                 print(f"  qualification: {turn.qualification}")
         else:
             print(f"  evidence: {turn.verification_status}" + (f" ({turn.qualification})" if turn.qualification else ""))
+            if turn.withheld_candidate:
+                print("  withheld candidate (not published):", (turn.withheld_candidate.get("text") or "")[:300])
     engine.run(session,on_turn=show)
     if args.json_out:
         args.json_out.write_text(json.dumps(session.to_dict(),ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

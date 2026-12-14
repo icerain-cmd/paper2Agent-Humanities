@@ -74,8 +74,12 @@ class PaperAgent:
             if self.edition_id is None and statement.edition_id is not None:
                 raise ValueError(f"statement declares edition for non-editioned PaperAgent: {statement.statement_id}")
 
-    def validate_output_text(self, text: str) -> None:
-        violations = [term for term in self.forbidden_terms if term and term.lower() in text.lower()]
+    def validate_output_text(self, text: str, context_text: str = "", author_attributed: bool = True) -> None:
+        """Reject out-of-period vocabulary. A forbidden term that the question/opponent itself introduced
+        (context_text) may be named in a non-author-attributed turn, e.g. to say the paper does not use it."""
+        context = context_text.lower()
+        violations = [term for term in self.forbidden_terms if term and term.lower() in text.lower()
+                      and (author_attributed or term.lower() not in context)]
         if self.edition_id == "benjamin-artwork-v3" and re.search(
             r"\b(?:erste|ersten|erster|erstes|zweite|zweiten|zweiter|zweites)\s+Technik\b",
             text, re.IGNORECASE,
