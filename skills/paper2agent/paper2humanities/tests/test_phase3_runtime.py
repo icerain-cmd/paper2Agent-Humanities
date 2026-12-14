@@ -15,7 +15,7 @@ class MissingAdapter(ModelAdapter):
     def generate_typed_turn(self, **kwargs): raise AssertionError("must not generate")
 
 def test_live_runtime_contains_no_known_phase2_answer_text():
-    runtime_text="\n".join(p.read_text() for p in RUNTIME.glob("*.py"))
+    runtime_text="\n".join(p.read_text(encoding="utf-8") for p in RUNTIME.glob("*.py"))
     phase2=json_load(ROOT/"evals"/"phase2"/"test-d-critiques.json")
     phrases=[]
     for row in phase2.get("turns",phase2 if isinstance(phase2,list) else []):
@@ -26,14 +26,14 @@ def test_live_runtime_contains_no_known_phase2_answer_text():
 
 def json_load(path):
     import json
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 def test_model_adapter_required_no_runtime_is_explicit_block():
     with pytest.raises(ModelRuntimeUnavailable, match="BLOCKED_NO_LIVE_MODEL_RUNTIME"):
         require_live_adapter(MissingAdapter())
 
 def test_generation_module_has_no_gold_access():
-    text=(RUNTIME/"generator.py").read_text()+(RUNTIME/"orchestration.py").read_text()
+    text=(RUNTIME/"generator.py").read_text(encoding="utf-8")+(RUNTIME/"orchestration.py").read_text(encoding="utf-8")
     assert "gold" not in text.lower()
     assert "phase2" not in text.lower()
 

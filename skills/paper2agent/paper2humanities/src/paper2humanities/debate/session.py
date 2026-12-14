@@ -4,9 +4,11 @@ from .orchestrator import DebateOrchestrator
 from .agent_runtime import generate_debate_turn
 
 class DebateEngine:
-    def __init__(self, registry, adapter, orchestrator=None):
+    def __init__(self, registry, adapter, orchestrator=None, verify=True):
         self.registry=registry
         self.adapter=adapter
+        # verify=True adds one independent verifier call per grounded turn.
+        self.verify=verify
         self.orchestrator=orchestrator or DebateOrchestrator()
 
     def create_session(self, participant_ids, topic, max_turns=10):
@@ -25,7 +27,7 @@ class DebateEngine:
         speaker,targets,action=self.orchestrator.next_assignment(session)
         agent=self.registry.get(speaker)
         session.status="RUNNING"
-        turn,trace=generate_debate_turn(self.adapter,agent,session,action,targets)
+        turn,trace=generate_debate_turn(self.adapter,agent,session,action,targets,verify=self.verify)
         session.turns.append(turn); session.current_turn+=1
         if session.current_turn>=session.max_turns: session.status="COMPLETED"
         return turn,trace

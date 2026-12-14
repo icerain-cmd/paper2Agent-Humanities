@@ -21,6 +21,7 @@ class PaperAgent:
         statements: list[EpistemicStatement],
         edition_id: str | None = None,
         forbidden_terms: list[str] | None = None,
+        concept_aliases: dict[str, list[str]] | None = None,
     ):
         self.paper_id = paper_id
         self.title = title
@@ -30,12 +31,15 @@ class PaperAgent:
         self.edition_id = edition_id
         self.forbidden_terms = tuple(forbidden_terms or ())
         self.concepts = tuple(concepts)
+        # None = undeclared (legacy shared alias table applies); {} = no aliases.
+        self.concept_aliases = None if concept_aliases is None else {
+            str(k): [str(x).lower() for x in v] for k, v in concept_aliases.items()}
         self.store = StatementStore(statements)
         self._validate_statement_boundaries()
 
     @classmethod
     def from_json(cls, path: str | Path) -> "PaperAgent":
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(
             paper_id=data["paper_id"],
             title=data["title"],
@@ -46,6 +50,7 @@ class PaperAgent:
             statements=[EpistemicStatement.from_dict(item) for item in data["statements"]],
             edition_id=data.get("source", {}).get("edition_id") or data.get("edition_id"),
             forbidden_terms=list(data.get("corpus_policy", {}).get("forbidden_terms", [])),
+            concept_aliases=data.get("concept_aliases"),
         )
 
 
@@ -60,8 +65,12 @@ class PaperAgent:
             if self.edition_id is None and statement.edition_id is not None:
                 raise ValueError(f"statement declares edition for non-editioned PaperAgent: {statement.statement_id}")
 
-    def validate_output_text(self, text: str) -> None:
-        violations = [term for term in self.forbidden_terms if term and term.lower() in text.lower()]
+    def validate_output_text(self, text: str, context_text: str = "", author_attributed: bool = True) -> None:
+        """Reject out-of-period vocabulary. A forbidden term that the question/opponent itself introduced
+        (context_text) may be named in a non-author-attributed turn, e.g. to say the paper does not use it."""
+        context = context_text.lower()
+        violations = [term for term in self.forbidden_terms if term and term.lower() in text.lower()
+                      and (author_attributed or term.lower() not in context)]
         if self.edition_id == "benjamin-artwork-v3" and re.search(
             r"\b(?:erste|ersten|erster|erstes|zweite|zweiten|zweiter|zweites)\s+Technik\b",
             text, re.IGNORECASE,

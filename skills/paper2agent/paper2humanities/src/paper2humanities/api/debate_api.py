@@ -308,7 +308,7 @@ def create_app(root:Path|None=None, model:str="gpt-6-sol"):
             append_event(session_id,"user_intervention",{"text":req.text,"at_turn":session.current_turn})
             return session.to_dict()
 
-    def persist_generated_turn(session_id,generated_session,turn,trace):
+    def persist_generated_turn(session_id,generated_session,turn,trace,defer_completion=False):
         lock=state.session_locks.setdefault(session_id,LockProxy()).lock
         with lock:
             latest=get_session(session_id)
@@ -317,6 +317,11 @@ def create_app(root:Path|None=None, model:str="gpt-6-sol"):
             latest.turns=list(generated_session.turns)
             latest.current_turn=generated_session.current_turn
             latest.status=generated_session.status
+            if defer_completion and latest.status=="COMPLETED":
+                # The background runner publishes COMPLETED only after the
+                # debate_completed event exists, so pollers never see a completed
+                # session whose final event is still missing.
+                latest.status="RUNNING"
             state.sessions.put(latest)
             append_event(session_id,"evidence_retrieved",{
                 "speaker_agent_id":turn.speaker_agent_id,
@@ -342,15 +347,15 @@ def create_app(root:Path|None=None, model:str="gpt-6-sol"):
                 result=state.engine.step(generated)
                 if result is None:
                     generated.status="COMPLETED"
-                    state.sessions.put(generated)
                     append_event(session_id,"debate_completed",generated.to_dict())
+                    state.sessions.put(generated)
                     break
                 turn,trace=result
-                latest=persist_generated_turn(session_id,generated,turn,trace)
+                latest=persist_generated_turn(session_id,generated,turn,trace,defer_completion=True)
                 if latest.current_turn>=latest.max_turns:
                     latest.status="COMPLETED"
-                    state.sessions.put(latest)
                     append_event(session_id,"debate_completed",latest.to_dict())
+                    state.sessions.put(latest)
                     break
         except Exception as exc:
             try:

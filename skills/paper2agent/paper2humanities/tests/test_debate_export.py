@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 import json, sys, tempfile
 import fitz
@@ -63,6 +64,7 @@ def make_session():
     return s
 
 def test_markdown_json_and_pdf_export():
+    pytest.importorskip("playwright.sync_api", reason="PDF export requires Playwright")
     with tempfile.TemporaryDirectory() as td:
         td=Path(td)
         store=SQLiteSessionStore(td/"test.db")
@@ -89,13 +91,13 @@ def test_markdown_json_and_pdf_export():
 
         pdf=exporter.write_pdf(session,td/"debate.pdf")
         assert pdf.is_file() and pdf.stat().st_size>5000
-        doc=fitz.open(pdf)
-        assert len(doc)>=1
-        text="\n".join(page.get_text() for page in doc)
-        assert "아우라는 기술의 산물인가" in text
-        assert "User intervention" in text
-        assert "lee-c-trust-definition" in text
-        pix=doc[0].get_pixmap(matrix=fitz.Matrix(1.2,1.2),alpha=False)
-        pix.save(td/"page1.png")
+        with fitz.open(pdf) as doc:
+            assert len(doc)>=1
+            text="\n".join(page.get_text() for page in doc)
+            assert "아우라는 기술의 산물인가" in text
+            assert "User intervention" in text
+            assert "lee-c-trust-definition" in text
+            pix=doc[0].get_pixmap(matrix=fitz.Matrix(1.2,1.2),alpha=False)
+            pix.save(td/"page1.png")
         print("PDF",pdf)
         print("PNG",td/"page1.png")

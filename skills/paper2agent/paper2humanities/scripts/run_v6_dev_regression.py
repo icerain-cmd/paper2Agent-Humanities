@@ -64,5 +64,5 @@ checks['NO_QUERY_ID_HARDCODING']={'pass':not any(x in code for x in needle),
                                   'production_files_scanned':[str(path.relative_to(P)) for path in production_paths]}
 report={'schema_version':1,'task':'V6_PRE_FREEZE_DEV_REGRESSION','historical_artifacts_policy':'preserve exposed historical scores; do not rescore/overwrite V5','checks':checks}
 report['pass']=all(v.get('pass',True) for v in checks.values())
-(E/'v6-pre-freeze-dev-regression.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+(E/'v6-pre-freeze-dev-regression.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n', encoding="utf-8")
 print(json.dumps({'pass':report['pass'],'failed':[k for k,v in checks.items() if v.get('pass') is False]},ensure_ascii=False))

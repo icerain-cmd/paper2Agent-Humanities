@@ -8,7 +8,7 @@ from paper2humanities.onboarding import OnboardingService
 from paper2humanities.debate import AgentRegistry
 
 def make_agent():
-    data=json.loads((ROOT/"fixtures"/"lee-aura-2019-agent.json").read_text())
+    data=json.loads((ROOT/"fixtures"/"lee-aura-2019-agent.json").read_text(encoding="utf-8"))
     data["paper_id"]="registered-test-paper"
     data["title"]="Registered Test Paper"
     data["author"]="Registered Scholar"
@@ -62,7 +62,7 @@ def test_invalid_agent_is_rejected_and_cannot_register():
 def test_duplicate_builtin_id_is_rejected():
     with tempfile.TemporaryDirectory() as td:
         svc=OnboardingService(Path(td)/"store",ROOT/"fixtures")
-        data=json.loads((ROOT/"fixtures"/"benjamin-artwork-v2-agent.json").read_text())
+        data=json.loads((ROOT/"fixtures"/"benjamin-artwork-v2-agent.json").read_text(encoding="utf-8"))
         up=svc.upload_json(data,"duplicate.json")
         val=svc.validate(up["onboarding_id"])
         assert "DUPLICATE_PAPER_ID" in val["validation"]["errors"]

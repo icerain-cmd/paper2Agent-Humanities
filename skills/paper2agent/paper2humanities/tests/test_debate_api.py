@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 import json, sys, time
 ROOT=Path(__file__).resolve().parents[1]
@@ -99,7 +100,7 @@ def test_onboarding_api_valid_register_and_disable():
         state.registry=AgentRegistry(ROOT/"fixtures",state.onboarding.active_dir)
         state.engine.registry=state.registry
         c=TestClient(app)
-        data=json.loads((ROOT/"fixtures"/"lee-aura-2019-agent.json").read_text())
+        data=json.loads((ROOT/"fixtures"/"lee-aura-2019-agent.json").read_text(encoding="utf-8"))
         data["paper_id"]="api-registered-test"
         data["title"]="API Registered Test"
         data["author"]="API Scholar"
@@ -134,7 +135,7 @@ def test_onboarding_api_blocks_invalid_and_builtin_disable():
         state.registry=AgentRegistry(ROOT/"fixtures",state.onboarding.active_dir)
         state.engine.registry=state.registry
         c=TestClient(app)
-        data=json.loads((ROOT/"fixtures"/"lee-aura-2019-agent.json").read_text())
+        data=json.loads((ROOT/"fixtures"/"lee-aura-2019-agent.json").read_text(encoding="utf-8"))
         data["paper_id"]="api-invalid-test"
         data["source"]["source_id"]="s-api-invalid-test"
         data["source"]["sha256"]="4"*64
@@ -291,6 +292,7 @@ def test_sse_last_event_id_resumes_without_replay():
 
 
 def test_debate_export_endpoints_archive_all_formats():
+    pytest.importorskip("playwright.sync_api", reason="PDF export requires Playwright")
     import os, tempfile
     old=os.environ.get("P2H_DATA_DIR")
     try:

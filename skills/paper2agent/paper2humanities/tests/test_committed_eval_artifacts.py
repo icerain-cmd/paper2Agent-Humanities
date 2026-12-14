@@ -6,7 +6,7 @@ EVALS = ROOT / "evals"
 
 
 def load(name):
-    return json.loads((EVALS / name).read_text())
+    return json.loads((EVALS / name).read_text(encoding="utf-8"))
 
 
 def test_committed_blind_panel_is_query_only_and_has_50_unique_queries():

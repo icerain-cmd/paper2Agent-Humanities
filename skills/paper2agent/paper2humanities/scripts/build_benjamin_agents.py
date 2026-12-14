@@ -187,7 +187,7 @@ def dump(agent,idx,edition,path:Path,verification_status:str):
       "corpus_policy":{"forbidden_terms":list(agent.forbidden_terms)},
       "statements":[s.to_dict() for s in agent.store.values()],
     }
-    path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
+    path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
 
 def main():
     ap=argparse.ArgumentParser()

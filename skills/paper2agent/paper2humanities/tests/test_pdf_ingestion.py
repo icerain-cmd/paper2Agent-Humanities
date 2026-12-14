@@ -1,3 +1,4 @@
+import os, pytest
 from pathlib import Path
 import json, sys, tempfile
 import fitz
@@ -54,7 +55,7 @@ def test_pdf_ingestion_review_build_pipeline():
         svc.update_metadata(up["job_id"],{"paper_id":"synthetic-aura-test","year":2026,"journal":"Test Journal"})
         gen=svc.generate_candidates(up["job_id"])
         assert len(gen["candidates"])==3
-        assert all(c["evidence_span"] in json.loads((td/"store"/"pdf_jobs"/up["job_id"]/"pages.json").read_text())[c["pdf_page"]-1]["text"] for c in gen["candidates"])
+        assert all(c["evidence_span"] in json.loads((td/"store"/"pdf_jobs"/up["job_id"]/"pages.json").read_text(encoding="utf-8"))[c["pdf_page"]-1]["text"] for c in gen["candidates"])
         gen=svc.approve_high_confidence_author_claims(up["job_id"])
         extq=next(c for c in gen["candidates"] if c["statement_type"]=="EXTERNAL_QUOTE")
         svc.update_candidate(up["job_id"],extq["candidate_id"],{"decision":"APPROVED"})
@@ -63,7 +64,7 @@ def test_pdf_ingestion_review_build_pipeline():
         oid=built["onboarding"]["onboarding_id"]
         reg=onboarding.register(oid)
         assert reg["active_manifest"]["status"]=="ACTIVE"
-        agent=json.loads((onboarding.active_dir/"synthetic-aura-test"/"agent.json").read_text())
+        agent=json.loads((onboarding.active_dir/"synthetic-aura-test"/"agent.json").read_text(encoding="utf-8"))
         assert len(agent["statements"])==3
         external=next(s for s in agent["statements"] if s["evidence_voice"]=="EXTERNAL")
         assert external["author"]=="Walter Benjamin"
@@ -119,17 +120,17 @@ def test_root_contract_redirects_without_bypassing_auth(tmp_path,monkeypatch):
     assert "Live Scholarly Debate" in c.get("/",auth=("owner","test-password")).text
 
 
+@pytest.mark.skipif(os.name=="nt",reason="uses a shebang script as fake codex and /proc; see test_stop_process_tree_kills_children")
 def test_candidate_batches_parallel_order_and_unique_outputs(tmp_path):
     from paper2humanities.ingestion.candidate_generator import CodexCandidateGenerator
     executable=tmp_path/'codex-fixture'
     trace=tmp_path/'trace'
-    executable.write_text('''#!/usr/bin/python3
-import json,sys,time,pathlib
-payload=json.loads(sys.argv[-1].split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
+    executable.write_text(f'#!{sys.executable}\n'+'''import json,sys,time,pathlib
+payload=json.loads(sys.stdin.read().split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
 output=pathlib.Path(sys.argv[sys.argv.index('-o')+1])
 with pathlib.Path(TRACE).open('a') as f: f.write(str(output)+'\\n')
 time.sleep(.08 if page==1 else .01)
-output.write_text(json.dumps({'candidates':[{'pdf_page':page}]}))
+output.write_text(json.dumps({'candidates':[{'pdf_page':page}]}), encoding="utf-8")
 '''.replace('TRACE',repr(str(trace))))
     executable.chmod(0o700)
     updates=[]
@@ -137,20 +138,20 @@ output.write_text(json.dumps({'candidates':[{'pdf_page':page}]}))
     result=gen.generate([{'pdf_page':1,'text':'first'},{'pdf_page':2,'text':'second'}],{},updates.append)
     assert [c['pdf_page'] for c in result]==[1,2]
     assert updates[-1]['completed_batches']==2 and updates[-1]['peak_parallel']==2
-    assert len(set(trace.read_text().splitlines()))==2
+    assert len(set(trace.read_text(encoding="utf-8").splitlines()))==2
 
 
+@pytest.mark.skipif(os.name=="nt",reason="uses a shebang script as fake codex and /proc; see test_stop_process_tree_kills_children")
 def test_candidate_failure_cancels_queue_and_timeout_kills_children(tmp_path):
     import os,time,pytest
     from paper2humanities.ingestion.candidate_generator import CodexCandidateGenerator
     executable=tmp_path/'codex-fixture'; child_pid=tmp_path/'child-pid'
-    executable.write_text('''#!/usr/bin/python3
-import json,sys,time,subprocess,pathlib
-payload=json.loads(sys.argv[-1].split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
+    executable.write_text(f'#!{sys.executable}\n'+'''import json,sys,time,subprocess,pathlib
+payload=json.loads(sys.stdin.read().split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
 if page==1:
  time.sleep(.05); sys.exit(2)
 child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
-pathlib.Path(PID).write_text(str(child.pid))
+pathlib.Path(PID).write_text(str(child.pid), encoding="utf-8")
 time.sleep(30)
 '''.replace('PID',repr(str(child_pid))))
     executable.chmod(0o700)
@@ -160,14 +161,14 @@ time.sleep(30)
         gen.generate([{'pdf_page':n,'text':'grounded'} for n in range(1,10)],{})
     assert time.monotonic()-started<2
     if child_pid.exists():
-        stat=Path('/proc')/child_pid.read_text()/'stat'
-        assert not stat.exists() or stat.read_text().split()[2]=='Z'
+        stat=Path('/proc')/child_pid.read_text(encoding="utf-8")/'stat'
+        assert not stat.exists() or stat.read_text(encoding="utf-8").split()[2]=='Z'
     updates=[]
     with pytest.raises(RuntimeError,match='timed out'):
         gen.generate([{'pdf_page':2,'text':'grounded'}],{},updates.append)
     assert updates[-1]['timed_out_batches']==[1]
-    stat=Path('/proc')/child_pid.read_text()/'stat'
-    assert not stat.exists() or stat.read_text().split()[2]=='Z'
+    stat=Path('/proc')/child_pid.read_text(encoding="utf-8")/'stat'
+    assert not stat.exists() or stat.read_text(encoding="utf-8").split()[2]=='Z'
 
 
 def test_background_generation_progress_duplicate_guard_and_failure(tmp_path,monkeypatch):
@@ -228,7 +229,7 @@ def test_interrupted_generation_is_reported_and_retryable(tmp_path):
 
 def test_korean_ui_default_id_satisfies_build_contract():
     import subprocess,re
-    source=(ROOT/'web/app.js').read_text().rsplit('\ninit();',1)[0]
+    source=(ROOT/'web/app.js').read_text(encoding="utf-8").rsplit('\ninit();',1)[0]
     code="const vm=require('vm');const ctx={};vm.createContext(ctx);vm.runInContext("+json.dumps(source)+",ctx);console.log(JSON.stringify(vm.runInContext(\"[pdfAgentId({author:'이용욱',title:'기술생성시대의 매체미학'},'e538b7cd3af7190f'),pdfAgentId({author:'Test Scholar',title:'Synthetic Aura'},'e538b7cd3af7190f')]\",ctx)));"
     result=json.loads(subprocess.check_output(['node','-e',code],text=True))
     assert re.fullmatch(r'[A-Za-z0-9._-]{3,160}',result[0])
@@ -236,10 +237,11 @@ def test_korean_ui_default_id_satisfies_build_contract():
     assert result[1]=='test-scholar-synthetic-aura'
 
 
+@pytest.mark.skipif(os.name=="nt",reason="uses a shebang script as fake codex and /proc; see test_stop_process_tree_kills_children")
 def test_progress_callback_failure_does_not_orphan_runtime(tmp_path,monkeypatch):
     import pytest,subprocess
     from paper2humanities.ingestion.candidate_generator import CodexCandidateGenerator
-    executable=tmp_path/'codex-fixture';executable.write_text('#!/usr/bin/python3\nimport time\ntime.sleep(30)\n');executable.chmod(0o700)
+    executable=tmp_path/'codex-fixture';executable.write_text(f'#!{sys.executable}\n'+'import time\ntime.sleep(30)\n', encoding="utf-8");executable.chmod(0o700)
     processes=[];original=subprocess.Popen
     def capture(*args,**kwargs):
         process=original(*args,**kwargs);processes.append(process);return process
@@ -248,3 +250,28 @@ def test_progress_callback_failure_does_not_orphan_runtime(tmp_path,monkeypatch)
     with pytest.raises(OSError,match='progress persistence'):
         CodexCandidateGenerator(executable=str(executable)).generate([{'pdf_page':1,'text':'grounded'}],{},broken_progress)
     assert processes and all(p.poll() is not None for p in processes)
+
+
+def test_stop_process_tree_kills_children(tmp_path):
+    """Portable check of the runtime kill path (taskkill /T on Windows, killpg on POSIX)."""
+    import subprocess, sys, time
+    from paper2humanities.ingestion.candidate_generator import stop_process_tree, _new_process_group
+    child_pid=tmp_path/"child-pid"
+    script=("import subprocess,sys,time,pathlib;"
+            "c=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']);"
+            f"pathlib.Path({str(child_pid)!r}).write_text(str(c.pid));time.sleep(30)")
+    parent=subprocess.Popen([sys.executable,"-c",script],**_new_process_group())
+    for _ in range(100):
+        if child_pid.exists() and child_pid.read_text(): break
+        time.sleep(.05)
+    pid=int(child_pid.read_text())
+    stop_process_tree(parent)
+    parent.wait(timeout=5)
+    time.sleep(.3)
+    if os.name=="nt":
+        # bytes: tasklist prints in the console code page, not UTF-8
+        out=subprocess.run(["tasklist","/FO","CSV","/NH","/FI",f"PID eq {pid}"],capture_output=True).stdout
+        assert f'"{pid}"'.encode() not in out
+    else:
+        stat=Path("/proc")/str(pid)/"stat"
+        assert not stat.exists() or stat.read_text().split()[2]=="Z"

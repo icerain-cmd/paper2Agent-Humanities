@@ -27,11 +27,20 @@ class DebateTurn:
     semantic_support: str
     qualification: str | None = None
     context_turn_ids: list[str] = field(default_factory=list)
+    # VERIFIED  independent verifier: fully supported
+    # PARTIAL   independent verifier: supported only with the limits in verifier_note
+    # UNVERIFIED passed structural gates only (independent verification switched off)
+    # REJECTED / ABSTAINED  not published as a grounded turn
+    # PASS      legacy value from sessions recorded before the status split
     verification_status: str = "PASS"
     thesis: str | None = None
     target_claim: str | None = None
     stance_update: str | None = None
     unresolved_point: str | None = None
+    verifier_note: str | None = None
+    # For REJECTED turns: the candidate that was withheld (text, thesis, support), kept for audit.
+    # It is never published as the turn's text.
+    withheld_candidate: dict[str, Any] | None = None
 
     def to_dict(self):
         d=asdict(self)
@@ -57,6 +66,8 @@ class DebateTurn:
             target_claim=data.get("target_claim"),
             stance_update=data.get("stance_update"),
             unresolved_point=data.get("unresolved_point"),
+            verifier_note=data.get("verifier_note"),
+            withheld_candidate=data.get("withheld_candidate"),
         )
 
 @dataclass

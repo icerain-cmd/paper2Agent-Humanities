@@ -1,0 +1,165 @@
+{
+  "description": "Legacy shared concept aliases for the built-in Benjamin/Lee fixtures. Agents that declare their own concept_aliases do not use this table.",
+  "aliases": {
+    "first technology": [
+      "erste technik",
+      "first technology",
+      "제1기술",
+      "첫 번째 기술",
+      "첫째 기술"
+    ],
+    "second technology": [
+      "second technology",
+      "zweite technik",
+      "두 번째 기술",
+      "둘째 기술",
+      "제2기술"
+    ],
+    "third technology": [
+      "third technology",
+      "제3기술"
+    ],
+    "human deployment": [
+      "deploy the human",
+      "einsetzen",
+      "einsetzt",
+      "human deployment",
+      "human use",
+      "mensch",
+      "사람을 사용",
+      "인간 투입",
+      "인간을 사용",
+      "인간을 투입"
+    ],
+    "cult value": [
+      "cult value",
+      "kultwert",
+      "제의 가치",
+      "제의가치"
+    ],
+    "exhibition value": [
+      "ausstellungswert",
+      "exhibition value",
+      "전시 가치",
+      "전시가치"
+    ],
+    "social function": [
+      "funktion der heutigen kunst",
+      "social function",
+      "socially decisive function",
+      "사회 기능",
+      "사회적 기능"
+    ],
+    "interplay": [
+      "interplay",
+      "natur und menschheit",
+      "nature and humanity",
+      "zusammenspiel",
+      "상호작용",
+      "자연과 인간의 상호작용",
+      "자연과 인류의 상호작용"
+    ],
+    "reception": [
+      "reception",
+      "rezeption",
+      "수용"
+    ],
+    "polar accents": [
+      "polar accents",
+      "polare",
+      "극",
+      "두 극"
+    ],
+    "contemporary art": [
+      "contemporary art",
+      "heutigen kunst",
+      "현대 예술",
+      "현대예술"
+    ],
+    "aura": [
+      "aura",
+      "아우라"
+    ],
+    "authenticity": [
+      "authenticity",
+      "echtheit",
+      "진정성",
+      "진품성"
+    ],
+    "distraction": [
+      "distraction",
+      "zerstreuung",
+      "정신분산"
+    ],
+    "immersion": [
+      "immersion",
+      "몰입",
+      "정신몰입"
+    ],
+    "play": [
+      "play",
+      "spiel",
+      "놀이",
+      "유희"
+    ],
+    "trust": [
+      "trust",
+      "신뢰화"
+    ],
+    "transparency": [
+      "transparency",
+      "투명화"
+    ],
+    "film": [
+      "cinema",
+      "film",
+      "kino",
+      "영화"
+    ],
+    "audience": [
+      "audience",
+      "public",
+      "publikum",
+      "관객"
+    ],
+    "examiner": [
+      "begutachtende",
+      "examinator",
+      "examiner",
+      "시험관",
+      "평가자"
+    ],
+    "attention": [
+      "attention",
+      "aufmerksamkeit",
+      "주의집중"
+    ],
+    "distance": [
+      "distance",
+      "ferne",
+      "거리"
+    ],
+    "benjamin technology theory": [
+      "second technology",
+      "zweite technik",
+      "기술론 인용",
+      "둘째 기술",
+      "벤야민 기술론",
+      "벤야민의 기술",
+      "벤야민의 기술론",
+      "외부 인용",
+      "제2기술",
+      "제2의 기술"
+    ],
+    "computer internet origin": [
+      "computer and internet",
+      "컴퓨터 인터넷 기점",
+      "컴퓨터 인터넷 기점 설정",
+      "컴퓨터·인터넷 기점",
+      "컴퓨터·인터넷 기점 설정",
+      "컴퓨터와 인터넷",
+      "컴퓨터와 인터넷의 등장",
+      "컴퓨터와 인터넷의 발명"
+    ]
+  }
+}

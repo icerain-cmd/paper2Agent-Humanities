@@ -22,7 +22,7 @@ def main():
           "CODEX_EXEC_ADAPTER":"PASS" if adapter.available() else "UNAVAILABLE",
           "phase3_runtime_model":"PASS" if available else "BLOCKED_NO_LIVE_MODEL_RUNTIME",
           "error":error,"credentials_discovered_or_scraped":False}
-    if args.output: Path(args.output).write_text(json.dumps(data,indent=2)+"\n")
+    if args.output: Path(args.output).write_text(json.dumps(data,indent=2)+"\n", encoding="utf-8")
     print(json.dumps(data))
     return 0 if available else 2
 if __name__=="__main__": raise SystemExit(main())

@@ -20,15 +20,15 @@ def main() -> int:
     parser.add_argument("--agent", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    queries = json.loads(Path(args.queries).read_text())
-    source = json.loads(Path(args.source).read_text())
-    agent = json.loads(Path(args.agent).read_text())
+    queries = json.loads(Path(args.queries).read_text(encoding="utf-8"))
+    source = json.loads(Path(args.source).read_text(encoding="utf-8"))
+    agent = json.loads(Path(args.agent).read_text(encoding="utf-8"))
     if agent["source"]["source_id"] != source["source_id"] or agent["source"]["sha256"] != source["source_sha256"]:
         raise SystemExit("Paper Agent source identity does not match reviewed runtime source")
     output = generate_responses(queries, source)
     output["paper_id"] = agent["paper_id"]
     output["agent_source_sha256"] = agent["source"]["sha256"]
-    Path(args.output).write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n")
+    Path(args.output).write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"responses": len(output["responses"]), "generation_method": output["generation_method"]}))
     return 0
 
