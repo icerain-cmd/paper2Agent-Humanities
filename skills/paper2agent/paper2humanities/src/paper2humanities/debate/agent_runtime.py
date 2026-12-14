@@ -60,15 +60,27 @@ INTERPRETATION uses INTERPRETATION. Split grounded claims into claim-level entri
 """
 
 VERIFIER_CONTRACT="""You are an independent evidence verifier, not the debater.
-You receive CANDIDATE_TURN and only the evidence it cites (CITED_EVIDENCE). Ignore the debate history and use no
-outside knowledge. Judge whether every substantive claim in CANDIDATE_TURN.text is supported by CITED_EVIDENCE.
-- If fully supported: return CANDIDATE_TURN unchanged with semantic_support SEMANTICALLY_SUPPORTED.
-- If supported only with limits: return it unchanged with semantic_support PARTIALLY_SUPPORTED and a qualification
+You receive CANDIDATE_TURN, the evidence it cites (CITED_EVIDENCE) and, in a debate, the opponent statement it
+responds to (OPPONENT_CONTEXT). Use no outside knowledge.
+
+Two kinds of sentences, judged differently:
+- The speaker's OWN claims (what the speaker's paper says, implies or supports): each must be supported by
+  CITED_EVIDENCE.
+- Sentences that only REPORT, summarize or question the opponent's position (e.g. "the opponent argues X",
+  "this critique assumes X"): do not require CITED_EVIDENCE for them. Check only that they fairly represent
+  OPPONENT_CONTEXT. A report of the opponent is not a claim of the speaker's paper. If OPPONENT_CONTEXT is null,
+  every substantive sentence is an own claim.
+
+Verdict:
+- Fully supported: return CANDIDATE_TURN unchanged with semantic_support SEMANTICALLY_SUPPORTED.
+- Supported only with limits: return it unchanged with semantic_support PARTIALLY_SUPPORTED and a qualification
   naming the unsupported part.
-- If a claim overstates or is not supported, or the turn presents interpretation as the author's own claim:
-  return an UNRESOLVED turn (same action and actor fields, empty support_ids and pages, UNKNOWN voice,
-  null evidence_span, UNSUPPORTED semantic_support, UNRESOLVED relation_type, null qualification).
-Do not rewrite the text. Do not add evidence."""
+- An own claim overstates or is not supported, the opponent is misrepresented, or the turn presents
+  interpretation as the author's own claim: return an UNRESOLVED turn (same action and actor fields, empty
+  support_ids and pages, UNKNOWN voice, null evidence_span, UNSUPPORTED semantic_support, UNRESOLVED
+  relation_type, null qualification). Put the reason in text: quote the unsupported sentence and say why, in the
+  candidate's language.
+Do not add evidence."""
 
 def _norm_ws(text:str)->str:
     return " ".join((text or "").split())
@@ -86,8 +98,10 @@ def _span_matches_evidence(span:str|None, cited:list[dict])->bool:
             return True
     return False
 
-def verify_turn_independently(adapter, agent, input_action:str, raw:dict, cited:list[dict]):
-    """Second, history-free model call that judges support. Returns (status, qualification, verdict)."""
+def verify_turn_independently(adapter, agent, input_action:str, raw:dict, cited:list[dict],
+                              opponent_context:dict|None=None):
+    """Second model call that judges support. It sees the candidate, its cited evidence and the opponent
+    statement being answered, but not the rest of the debate. Returns (status, note, verdict)."""
     payload={
         "agent_identity":{"paper_id":agent.paper_id,"author":agent.author,"title":agent.title,
                           "edition_id":agent.edition_id},
@@ -96,13 +110,17 @@ def verify_turn_independently(adapter, agent, input_action:str, raw:dict, cited:
         "CITED_EVIDENCE":cited,
         # Same key the generator receives, restricted to the cited statements.
         "OWN_EVIDENCE":cited,
-        "opponent_context":None,
+        # Reports of the opponent's position are checked against this, not against CITED_EVIDENCE.
+        "OPPONENT_CONTEXT":opponent_context,
+        "opponent_context":opponent_context,
         "verification_only":True,
     }
     result=adapter.generate_typed_turn(system_contract=VERIFIER_CONTRACT,payload=payload)
     verdict=validate_typed_turn(json.loads(result.text))
     if verdict["statement_type"]=="UNRESOLVED" or verdict["semantic_support"] in {"OVERSTATED","UNSUPPORTED"}:
-        return "UNSUPPORTED",verdict.get("qualification"),verdict
+        # The UNRESOLVED shape forces qualification=null, so the verifier states its reason in text.
+        reason=(verdict.get("qualification") or verdict.get("text") or "").strip() or "no reason given"
+        return "UNSUPPORTED",reason,verdict
     if verdict["semantic_support"]=="PARTIALLY_SUPPORTED":
         return "PARTIALLY_SUPPORTED",(verdict.get("qualification") or "verifier: partially supported"),verdict
     return "SEMANTICALLY_SUPPORTED",None,verdict
@@ -167,9 +185,24 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
     }
     allowed={e["statement_id"]:e for e in evidence}
 
+    candidates=[]   # every parsed candidate, kept so a withheld turn can be audited
+
+    def withheld(raw_turn):
+        if not raw_turn: return None
+        return {"text":raw_turn.get("text"),"thesis":raw_turn.get("thesis"),
+                "statement_type":raw_turn.get("statement_type"),"support_ids":list(raw_turn.get("support_ids") or []),
+                "pages":list(raw_turn.get("pages") or []),"self_reported_support":raw_turn.get("semantic_support")}
+
+    opponent_ctx=None if opponent is None else {"turn_id":opponent.turn_id,"speaker_agent_id":opponent.speaker_agent_id,
+                                                "text":opponent.text,"thesis":opponent.thesis}
+    # Forbidden (out-of-period) terms the user or opponent introduced may be named in order to deny or
+    # discuss them; the verifier still judges whether the turn attributes them to this paper.
+    context_terms=" ".join(filter(None,[session.topic,session.active_issue,opponent_text]))
+
     def call_and_validate(call_payload):
         result=adapter.generate_typed_turn(system_contract=DEBATE_CONTRACT,payload=call_payload)
         raw=validate_typed_turn(json.loads(result.text))
+        candidates.append(raw)
         if raw["action"]!=input_action:
             raise ValueError("model action mismatch")
         if raw["actor_paper"]!=agent.paper_id or raw["actor_edition_id"]!=agent.edition_id:
@@ -196,7 +229,8 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
                 raise ValueError(f"V2 length out of range: {count} words, accepted {accept_lo}-{accept_hi}")
             if any(_similarity(raw["text"],old)>=0.72 for old in own_recent):
                 raise ValueError("V2 excessive repetition of own prior turn")
-        agent.validate_output_text(raw["text"])
+        agent.validate_output_text(raw["text"],context_text=context_terms,
+                                   author_attributed=raw["statement_type"] in {"AUTHOR_CLAIM","SOURCE_QUOTE"})
         return raw,[allowed[s] for s in raw["support_ids"]],count
 
     try:
@@ -228,6 +262,8 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
                 qualification=str(exc),context_turn_ids=[opponent.turn_id] if opponent else [],
                 verification_status="REJECTED",thesis=None,target_claim=opponent_text,
                 stance_update="NARROW",unresolved_point=session.active_issue or session.topic,
+                verifier_note=f"structural check: {exc}",
+                withheld_candidate=withheld(candidates[-1] if candidates else None),
             ),trace
 
     semantic_support=raw["semantic_support"]
@@ -237,7 +273,7 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
         # The generator's own semantic_support is a self-assessment; publication
         # depends on a separate, history-free verifier call (fail closed).
         try:
-            status,verifier_note,verdict=verify_turn_independently(adapter,agent,input_action,raw,ev)
+            status,verifier_note,verdict=verify_turn_independently(adapter,agent,input_action,raw,ev,opponent_ctx)
         except Exception as exc:
             status,verifier_note,verdict="UNAVAILABLE",f"{type(exc).__name__}: {exc}",None
         trace={**trace,"independent_verification":{
@@ -253,6 +289,7 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
                 thesis=None,target_claim=opponent_text,stance_update="NARROW",
                 unresolved_point=session.active_issue or session.topic,
                 verifier_note=verifier_note or status,
+                withheld_candidate=withheld(raw),
             ),trace
         semantic_support=status
         verification_status="PARTIAL" if status=="PARTIALLY_SUPPORTED" else "VERIFIED"

@@ -124,6 +124,10 @@ class DebateExporter:
                 lines.append(f"**Verifier note:** {turn.verifier_note}  ")
             if turn.qualification:
                 lines.append(f"**Qualification:** {turn.qualification}  ")
+            if turn.withheld_candidate:
+                w=turn.withheld_candidate
+                lines += ["",f"> **Withheld candidate (not published; kept for audit)** — cited {', '.join(w.get('support_ids') or []) or 'none'}",
+                          *[f"> {ln}" for ln in (w.get("text") or "").splitlines() or [""]]]
             if turn.thesis:
                 lines.append(f"**Thesis:** {turn.thesis}  ")
             if turn.target_claim:
@@ -194,6 +198,10 @@ class DebateExporter:
                 f"<div class='verify {escape(turn.verification_status)}'>{escape(turn.verification_status)} · {escape(VERIFICATION_LABELS.get(turn.verification_status,''))}</div>"
                 + (f"<div class='note'><b>Verifier note</b> {escape(turn.verifier_note)}</div>" if turn.verifier_note else "")
                 + (f"<div class='note'><b>Qualification</b> {escape(turn.qualification)}</div>" if turn.qualification else "")
+                + (f"<details class='withheld'><summary>Withheld candidate (not published; kept for audit)</summary>"
+                   f"<div class='small'>cited {escape(', '.join(turn.withheld_candidate.get('support_ids') or []) or 'none')}</div>"
+                   f"<div>{escape(turn.withheld_candidate.get('text') or '').replace(chr(10),'<br>')}</div></details>"
+                   if turn.withheld_candidate else "")
                 + f"<div class='meta'>{''.join(meta)}</div>"
                 f"<div class='body'>{escape(turn.text).replace(chr(10),'<br>')}</div>"
                 f"{grounding}</section>"

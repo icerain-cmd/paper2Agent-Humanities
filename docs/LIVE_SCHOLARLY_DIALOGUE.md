@@ -71,3 +71,17 @@ an agent JSON may declare `concept_aliases`; agents that do not declare it fall 
 Edition names are recognised with Korean particles attached (`V3에서`, `제3판의`, `3판`) and in German/English
 (`dritte Fassung`, `second version`). A query naming only another edition returns `EDITION_MISMATCH`; a comparison that
 names both editions (`제2판과 제3판의 …`) lets each edition agent answer from its own edition only.
+
+## Auditing withheld turns (from the first live run)
+
+- When the verifier rejects a turn, it states the reason in the abstention `text`, because the UNRESOLVED shape
+  forces `qualification: null`. That reason is stored as `verifier_note`.
+- A `REJECTED` turn keeps the withheld candidate (`withheld_candidate`: text, thesis, cited IDs, self-reported
+  support) for audit. Exports and the UI show it in a collapsed block labelled *not published*. It is never used
+  as the turn's text.
+- The verifier receives the opponent turn being answered (`OPPONENT_CONTEXT`). Sentences that only report the
+  opponent's position are checked against that turn for fairness and are not required to cite the speaker's
+  evidence. The speaker's own claims still must be supported by the cited evidence.
+- An out-of-period forbidden term (for example `기계세` for Lee 2019) may appear in a turn that is not author-attributed
+  when the question or the opponent introduced the term, for example to say that the paper does not use it.
+  Author-attributed turns and terms the agent introduces itself remain blocked.

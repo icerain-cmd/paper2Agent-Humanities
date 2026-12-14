@@ -38,6 +38,9 @@ class DebateTurn:
     stance_update: str | None = None
     unresolved_point: str | None = None
     verifier_note: str | None = None
+    # For REJECTED turns: the candidate that was withheld (text, thesis, support), kept for audit.
+    # It is never published as the turn's text.
+    withheld_candidate: dict[str, Any] | None = None
 
     def to_dict(self):
         d=asdict(self)
@@ -64,6 +67,7 @@ class DebateTurn:
             stance_update=data.get("stance_update"),
             unresolved_point=data.get("unresolved_point"),
             verifier_note=data.get("verifier_note"),
+            withheld_candidate=data.get("withheld_candidate"),
         )
 
 @dataclass

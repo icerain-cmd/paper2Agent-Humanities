@@ -138,7 +138,9 @@ class CodexExecAdapter(ModelAdapter):
                 # The prompt goes through stdin (`codex exec -`), not argv: on Windows codex is
                 # a .cmd shim, and cmd.exe mangles newlines/quotes in long JSON arguments
                 # (argv is also length-limited, ~8K chars for cmd.exe).
-                argv = [self.executable, "exec", "--ephemeral", "--skip-git-repo-check",
+                # Run the path shutil.which resolved: on Windows `codex` is codex.cmd and
+                # CreateProcess does not apply PATHEXT to a bare name (FileNotFoundError).
+                argv = [shutil.which(self.executable) or self.executable, "exec", "--ephemeral", "--skip-git-repo-check",
                         "--ignore-user-config", "--ignore-rules", "-s", "read-only", "-m", self.model,
                         "--output-schema", str(CODEX_SCHEMA_PATH), "-o", str(output), "-"]
                 for transport_attempt in range(2):
