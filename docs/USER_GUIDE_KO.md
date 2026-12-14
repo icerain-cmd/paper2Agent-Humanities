@@ -1,6 +1,6 @@
 # Paper2Agent-Humanities 사용자 매뉴얼
 
-> **상태:** 실험적 인문학 확장판입니다. 기본 Paper2Agent는 `main`에 있고, Paper2Humanities의 근거 기반 대화 기능은 Draft PR에서 개발·검증 중입니다(현재 실행 가능한 브랜치: `feat/full-text-retrieval`). 설치는 [INSTALL.md](INSTALL.md)를 보십시오. 연구 결과를 인용·출판하기 전에는 반드시 원문을 직접 확인하십시오.
+> **상태:** 실험적 인문학 확장판입니다. 기본 Paper2Agent는 `main`에 있고, Paper2Humanities의 근거 기반 대화 기능도 `main`에 들어와 있지만 아직 실험 단계입니다. 설치는 [INSTALL.md](INSTALL.md)를 보십시오. 연구 결과를 인용·출판하기 전에는 반드시 원문을 직접 확인하십시오.
 
 ## 1. 무엇을 위한 도구인가
 
@@ -124,14 +124,13 @@ Paper Agent는 실제 저자의 의식이나 의도를 재현하지 않습니다
 
 ## 7. 따라하기: 실제 Live Debate 실행
 
-현재 토론 실행기, 웹 화면, 독립 검증, 논문 전체 검색은 `main`이 아니라 **`feat/full-text-retrieval` 브랜치**에 있습니다(Draft PR #7·#8). 설치는 [INSTALL.md](INSTALL.md)를 따르십시오. 아래는 설치를 마쳤다는 전제입니다.
+토론 실행기, 웹 화면, 독립 검증, 논문 전체 검색은 모두 기본 브랜치 `main`에 있습니다. 설치는 [INSTALL.md](INSTALL.md)를 따르십시오. 아래는 설치를 마쳤다는 전제입니다.
 
-### 7.1 저장소와 실험 브랜치 준비
+### 7.1 저장소 준비
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
-git switch feat/full-text-retrieval
 pip install -r skills/paper2agent/paper2humanities/requirements.txt
 codex login
 ```
@@ -328,7 +327,7 @@ Agent 간 충돌에서 새로운 연결, 반론, Artura 후보를 찾습니다.
 
 ## 10. 현재 구현 상태와 인용
 
-Paper2Humanities는 upstream core를 덮어쓰지 않는 sidecar 확장으로 개발 중입니다. 현재 `main`은 원본 Paper2Agent에 가깝고 Humanities 기능은 Draft PR에 단계적으로 쌓여 있습니다(2026년 12월 기준 `feat/full-text-retrieval`).
+Paper2Humanities는 upstream core를 덮어쓰지 않는 sidecar 확장으로 개발 중입니다. 2026년 12월에 Humanities 기능(PoC, 벤야민 판본, Phase 3 대화 런타임, 실시간 토론, 독립 검증, 논문 전체 검색)이 `main`에 병합되었습니다. 원본 Paper2Agent 기능은 그대로 유지됩니다.
 
 실제 모델로 확인한 범위와 한계:
 

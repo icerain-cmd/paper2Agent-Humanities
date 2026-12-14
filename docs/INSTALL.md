@@ -2,8 +2,8 @@
 
 [한국어](#한국어) · [English](#english)
 
-> 실험 단계의 기능입니다. 아래 절차는 `feat/full-text-retrieval` 브랜치(검증 강화 PR #7 포함)를 기준으로 Windows 11(Python 3.14)과 Linux(Python 3.10·3.12)에서 확인했습니다.
-> Experimental. Checked on the `feat/full-text-retrieval` branch (which includes PR #7) on Windows 11 with Python 3.14 and on Linux with Python 3.10 and 3.12.
+> 실험 단계의 기능입니다. 아래 절차는 `main` 브랜치를 기준으로 Windows 11(Python 3.14)과 Linux(Python 3.10·3.12)에서 확인했습니다.
+> Experimental. Checked on the `main` branch on Windows 11 with Python 3.14 and on Linux with Python 3.10 and 3.12.
 
 ---
 
@@ -21,15 +21,14 @@
 
 Codex 없이도 설치·테스트·웹 화면 열기는 됩니다. 실제 토론 발언과 PDF에서 statement 후보를 만드는 단계만 Codex가 필요합니다.
 
-### 2. 저장소와 브랜치
+### 2. 저장소 받기
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
-git switch feat/full-text-retrieval
 ```
 
-`main`에는 아직 토론 실행기가 없습니다. 기능이 `main`에 병합되면 이 단계는 필요 없어집니다.
+토론 실행기, 웹 화면, 논문 전체 검색은 모두 기본 브랜치 `main`에 있습니다. 따로 브랜치를 바꿀 필요가 없습니다.
 
 ### 3. 가상환경과 패키지
 
@@ -171,15 +170,14 @@ export P2H_PAGE_CORPUS_DIR=~/p2h-corpus      # Windows: $env:P2H_PAGE_CORPUS_DIR
 
 Installing, running the tests and opening the web UI work without Codex. Codex is needed only for debate turns and for drafting statement candidates from a PDF.
 
-### 2. Repository and branch
+### 2. Get the repository
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
-git switch feat/full-text-retrieval
 ```
 
-`main` does not yet contain the debate runtime. Once it is merged, this step goes away.
+The debate runner, web UI and whole-paper search are all on the default branch, `main`. No branch switch is needed.
 
 ### 3. Virtual environment and packages
 
