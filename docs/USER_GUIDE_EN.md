@@ -1,6 +1,6 @@
 # Paper2Agent-Humanities User Manual
 
-> **Status:** Experimental humanities extension. The Paper2Agent base is on `main`; evidence-bounded Paper2Humanities dialogue features are under development and review in Draft PRs. Always verify primary sources before citation or publication.
+> **Status:** Experimental humanities extension. The Paper2Agent base is on `main`; evidence-bounded Paper2Humanities dialogue features are under development and review in Draft PRs (the runnable branch is currently `feat/full-text-retrieval`; see [INSTALL.md](INSTALL.md)). Always verify primary sources before citation or publication.
 
 ## 1. Purpose
 
@@ -20,14 +20,14 @@ The governing principle: **preserve who actually said what, in which source, bef
 ## 2. Getting started
 
 ### Requirements
-Git, Python, a skill/shell-capable coding agent such as Claude Code or Codex, and the paper PDF or authoritative source.
+Git, Python 3.10 or newer, the Codex CLI logged in with a ChatGPT account, and the paper PDF or authoritative source. The Paper2Skill step also needs a skill/shell-capable coding agent such as Claude Code or Codex. Package installation and a quick check are in [INSTALL.md](INSTALL.md).
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
 ```
 
-For stable upstream functionality, follow the root `README.md` and `skills/paper2agent/SKILL.md`. Inspect the relevant Draft PRs for experimental Paper2Humanities features.
+For stable upstream functionality, follow the root `README.md` and `skills/paper2agent/SKILL.md`. For the experimental Paper2Humanities features, follow section 7.
 
 ### Recommended sequence
 
@@ -124,27 +124,33 @@ A Paper Agent does not reproduce an author's consciousness or intention. It is a
 
 ## 7. Hands-on: run a real Live Debate
 
-The general Live Debate runtime currently lives on **`feat/live-agent-debate`**, not stable `main`. The commands below reflect files and options verified in the repository.
+The debate runner, web UI, independent verification and whole-paper search currently live on the **`feat/full-text-retrieval`** branch (Draft PRs #7 and #8), not on `main`. Follow [INSTALL.md](INSTALL.md) to install. The steps below assume it is done.
 
 ### 7.1 Prepare the experimental branch
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
-git switch feat/live-agent-debate
+git switch feat/full-text-retrieval
+pip install -r skills/paper2agent/paper2humanities/requirements.txt
+codex login
 ```
 
-A working Codex installation and model access are required. The runner looks for `codex` on PATH and then `~/.local/bin/codex`.
+You need the Codex CLI, logged in with your own ChatGPT account. Every model call uses that account's quota.
 
-### 7.2 Included sample agents
+### 7.2 Included agents
 
-The current fixtures include Benjamin V2, Benjamin V3, and Lee Aura 2019 agents under:
+| Agent ID | Source |
+|---|---|
+| `benjamin-artwork-v2` | Benjamin, "The Work of Art in the Age of Its Technological Reproducibility", second version |
+| `benjamin-artwork-v3` | The same essay, third version |
+| `lee-aura-2019` | Lee Yongwook (2019), on the direction of aura research in the age of technical editing (in Korean) |
 
-```text
-skills/paper2agent/paper2humanities/fixtures/
-```
+The fixtures are in `skills/paper2agent/paper2humanities/fixtures/`. Three files there are supporting data and are not registered as debate agents: `concept-aliases.json` (a concept synonym table), `lee-aura-2019-evidence-index.json` and `lee-aura-2019-phase2-agent.json`.
 
-Benjamin V2 and V3 remain separate sources because edition identity is part of the evidence boundary.
+Benjamin V2 and V3 remain separate agents because edition identity is part of the evidence boundary:
+- If a question names only another edition ("in the third version…"), the agent answers `EDITION_MISMATCH` instead of answering.
+- If a question compares two editions ("the second and third versions…"), each edition agent answers from its own edition only.
 
 ### 7.3 Run a Benjamin–Lee debate
 
@@ -153,117 +159,182 @@ From the repository root:
 ```bash
 python skills/paper2agent/paper2humanities/scripts/run_live_debate.py \
   --agents benjamin-artwork-v2 lee-aura-2019 \
-  --topic "How should technological reproduction and the transformation of aura be understood?" \
-  --turns 8 \
+  --topic "How should technical reproduction and the transformation of aura be understood?" \
+  --turns 6 \
   --json-out debate-result.json
 ```
 
-The current runner defaults to `gpt-6-sol` and **8 total turns**. Eight turns means eight turns across the session, not eight turns per agent.
+- `--turns` is the **total number of turns in the session**, not the number per agent. The last turns are reserved for CLOSING, so even a short debate ends with closing statements. The default is 8.
+- `--model` defaults to `gpt-6-sol`. You can pass any other model ID your account can use.
+- Each turn makes one call to generate it and one independent verification call. `--no-verify` switches verification off. The turn then carries only the model's self-assessment, so this is not recommended for research.
 
-To select another available model:
+### 7.4 Reading the result
 
-```bash
-python skills/paper2agent/paper2humanities/scripts/run_live_debate.py \
-  --agents benjamin-artwork-v3 lee-aura-2019 \
-  --topic "How are concentration, distraction, and technological media related?" \
-  --turns 10 \
-  --model <AVAILABLE_MODEL_ID> \
-  --json-out debate-result.json
+For each turn the terminal shows the agent, the action type, the text, the evidence and the verification result:
+
+```text
+[3/6] lee-aura-2019 · CRITIQUE
+...turn text...
+  evidence: LEE-S03@p5(printed p.112), lee-aura-2019-P0021@p7(printed p.114) [unreviewed passage]
+  verification: PARTIAL
+  verifier note: ...
 ```
 
-Each turn prints the agent, action, text, and evidence IDs/pages. `ABSTAIN` can be a correct outcome when evidence is insufficient.
+**Verification status.** A separate verification call judges each turn. It sees only the turn and its evidence, not the debate history.
 
-### 7.4 Save a research memo
+| Status | Meaning | What to do |
+|---|---|---|
+| `VERIFIED` | The cited evidence directly supports the turn | Still check the source page |
+| `PARTIAL` | Only part is supported; a qualification is attached | Read the qualification and separate what the evidence does not reach |
+| `UNVERIFIED` | Not contradicted, but not confirmed either | Treat it as a hypothesis |
+| `REJECTED` | The evidence does not support the turn, so it is **withheld** | Read the withheld candidate (below) |
+| `ABSTAINED` | The agent declined to speak for lack of evidence | Normal behaviour; narrow the question or add sources |
 
-Preserve the JSON session and create a separate research memo containing:
+**Withheld candidates.** A turn that fails verification shows a notice that it is withheld (in Korean: "발언을 보류합니다") in place of its text. The original candidate and the verifier's reason (`verifier note`) are still kept in the JSON record and in exports. Reading why a turn failed is useful in itself: it marks weak evidence, or a place where the agent tried to speak beyond its own source.
+
+**Unreviewed source passages.** Evidence marked `[unreviewed passage]` comes from the full text of the source (section 7.6), not from a statement a researcher approved.
+- Such evidence can ground only `INTERPRETATION`.
+- It can never ground `AUTHOR_CLAIM` or `SOURCE_QUOTE`.
+
+`printed p.` is the journal's printed page; `p` is the PDF page number. Confirm the printed page in the source before citing it.
+
+### 7.5 Save a research memo
+
+Treat the JSON written with `--json-out` as the session record. Preserve it, and keep a separate memo:
 
 ```text
 Research question:
 Agents / editions:
+Branch or commit / model:
 Debate session file:
 Core conflict:
-Strongest critique:
-Possible revision to my argument:
+Strongest objection:
+Withheld candidates and the verifier's reasons:
+Revision needed in my paper:
 Artura candidate:
-Primary-source checks:
+Source passages to re-check:
 Additional literature:
 Final researcher judgment:
 ```
 
-Keep **Artura candidates** separate from conclusions. A momentary insight is the beginning of a hypothesis, not validated knowledge.
+Keep **Artura candidates** apart from the debate's conclusions. A sudden insight is the start of a hypothesis, not verified knowledge.
 
-### 7.5 Local API and web assets
+### 7.6 Turn on whole-paper search (optional)
 
-The experimental branch includes a local API runner:
+By default, agents cite only approved statements. On the Lee 2019 test set:
+- 22 of the 41 questions target pages that have no approved statement.
+- Across all 41 questions, statements alone brought back the right page 37% of the time.
+- Adding a page-level index of the source PDF raised this to 93%.
 
 ```bash
-python skills/paper2agent/paper2humanities/scripts/serve_debate_api.py \
-  --host 127.0.0.1 \
-  --port 8765
+python skills/paper2agent/paper2humanities/scripts/build_page_corpus.py \
+  --agent skills/paper2agent/paper2humanities/fixtures/lee-aura-2019-agent.json \
+  --pdf /path/to/source.pdf --out-dir ~/p2h-corpus
+export P2H_PAGE_CORPUS_DIR=~/p2h-corpus
 ```
 
-The default port is `8765`. Web assets live under:
+- The PDF's hash must match the source recorded in the agent. Other editions and re-exported PDFs are rejected.
+- The sample agents carry no source text, for copyright reasons, so you need your own copy of the source PDF.
+- The generated `*.pages.json` files contain the source text. Do not share or commit them.
 
-```text
-skills/paper2agent/paper2humanities/web/
+See [FULL_TEXT_RETRIEVAL.md](FULL_TEXT_RETRIEVAL.md) for details.
+
+### 7.7 Web interface
+
+```bash
+python skills/paper2agent/paper2humanities/scripts/serve_debate_api.py --host 127.0.0.1 --port 8765
 ```
 
-Treat this as experimental branch functionality, not a production-stable public service.
+Open `http://127.0.0.1:8765/debate`. From there you can:
+- choose agents and run debates;
+- intervene mid-debate and resume interrupted sessions;
+- export to Markdown, JSON or PDF;
+- register new agents.
+
+Exports include the verification status, verifier notes, withheld candidates, printed pages and unreviewed-passage marks.
+
+Sessions are stored in `P2H_DATA_DIR`. The default is `agent_store/` inside the skill folder; a path outside the repository is safer.
+
+To let others connect:
+- set `P2H_AUTH_USER` and `P2H_AUTH_PASSWORD`;
+- put the server behind TLS.
+
+Their debates also run on the server owner's Codex account.
 
 ## 8. Adding your own paper
 
-It is important to distinguish what is automated from what still requires scholarly preparation.
+Keep clear **what is automated and what still falls to the researcher**.
 
-The repository has a general runtime for debating registered fixture agents. It does **not** yet expose a stable one-command workflow on `main` that turns any humanities PDF into a fully registered debate agent.
+The web UI has a draft workflow under **새 Scholarly Agent 등록** (register a new scholarly agent) → **논문 PDF** (paper PDF). The UI labels are in Korean. What it produces is a **draft for review**, not a verified agent.
 
-### 8.1 Verify the source first
+### 8.1 Draft an agent from a PDF in the web UI
 
-Do not turn a raw PDF directly into role-play. Use Paper2Skill first to preserve page review and source identity.
+1. **PDF**: upload a PDF with a text layer (up to 25 MB). Scanned PDFs are stopped by the quality check.
+2. **Extract**: check the per-page text extraction quality.
+3. **Metadata**: confirm or correct the title, author, Paper ID (`author-year-short-title`), year, journal and DOI.
+4. **Statements**: Codex drafts statement candidates. Check each one's type and page, then approve or discard it.
+   - The **고신뢰 Author Claim 승인** button approves every `AUTHOR_CLAIM` candidate with confidence of 0.9 or more in one step.
+   - It is a convenience only. Check the approved candidates against the source afterwards.
+5. **Build → Register**: build the agent from the approved candidates and register it. Agents built this way include the whole-paper search index automatically.
 
-A useful coding-agent instruction is:
+**Caution.** The candidates in step 4 are written by the model. They can contain wording that is not in the source or wrong pages. Approval is the researcher's judgment, made after reading the source.
+
+### 8.2 Verifying with Paper2Skill first
+
+When page accuracy matters especially, or the PDF quality is poor, run Paper2Skill's source verification first instead of the web flow. You can ask a coding agent:
 
 ```text
 Process this paper with Paper2Skill.
-Preserve page review and source hashes, and prepare a reviewed source bundle
-for a humanities Paper Agent. Separate author claims from interpretation.
-Do not invent claims or page references that cannot be verified.
+Preserve page review and the source hash, and prepare a reviewed source bundle
+for a humanities Paper Agent. Separate author claims from interpretation, and
+do not invent pages or claims that cannot be verified.
 
-Paper: <PDF_OR_ACCESSIBLE_SOURCE>
-Workspace: <PROJECT_DIR>
+Paper: <PDF or accessible source>
+Working folder: <PROJECT_DIR>
 ```
 
-### 8.2 Minimum requirements for a new Paper Agent
+Register the resulting agent JSON in the web UI's **Agent JSON** tab.
 
-Before debate, require:
+### 8.3 Minimum requirements for a new Paper Agent
 
-- unique `paper_id / agent_id`,
-- accurate author, paper, and edition identity,
-- reviewed evidence index,
-- evidence statement IDs,
-- real page references,
-- separation of `AUTHOR_CLAIM` and `INTERPRETATION`,
-- an explicit allowed-corpus boundary.
+Before a new agent enters a debate, it needs at least:
 
-Apply the same standard even when the paper is your own.
+- a unique `paper_id / agent_id`;
+- exact author, title and edition information, and the source SHA-256;
+- a reviewed evidence index;
+- supporting statement IDs;
+- real page information;
+- separation of `AUTHOR_CLAIM` from `INTERPRETATION`;
+- an explicit corpus boundary.
 
-### 8.3 Validate alone before debate
+Apply the same standard even when you are the author of the paper.
 
-Ask the new agent to:
+### 8.4 Validate alone before debate
 
-1. state three central claims with pages,
-2. identify three things the paper does not explicitly claim,
-3. distinguish interpretive passages from direct author claims,
-4. abstain or mark `UNRESOLVED` when evidence is absent.
+Do not start a multi-agent debate right away. First question the new agent about its own paper:
 
-Do not promote an agent to multi-agent debate if it produces false attribution or fake pages.
+1. State three core propositions with their supporting pages.
+2. Name three things the paper does not explicitly claim.
+3. Separate sentences that need interpretation from the author's direct claims.
+4. For questions without evidence, do not answer: mark them `UNRESOLVED` or abstain.
 
-### 8.4 Start with two agents
+Also ask a few questions that contain a deliberately false premise. The agent should reject or correct the premise, or withhold its answer. If it produces false author attributions or invented pages at this stage, keep it out of debates.
 
-Begin with **two agents and one precise issue**, then add a third paper after the debate is stable.
+### 8.5 Start with two agents, then expand to three
 
-Good topics ask where concepts diverge, what one theory explains that another cannot, or which proposition would need revision after a source-grounded critique.
+Start with **two agents and one clearly defined issue**. Add a third paper once the debate is stable.
 
-Avoid “Who is greater?”, “What would these authors think about AI today?”, or “Debate freely.” Such prompts invite role-play and general model knowledge beyond the source corpus.
+Good topics:
+- Where exactly do the two papers' core concepts diverge?
+- What does A's theory explain that B's cannot?
+- If B's critique is accepted, which of A's propositions must change?
+
+Poor topics:
+- Who is greater?
+- How would these two judge today's AI?
+- Debate freely.
+
+The poor topics invite role-play and the model's general knowledge rather than the sources.
 
 ## 9. Turning debate into scholarship
 
@@ -284,8 +355,17 @@ Used this way, Paper2Agent-Humanities is not an “AI that writes the paper for 
 
 ## 10. Implementation status and citation
 
-Paper2Humanities is being developed as a sidecar extension rather than a rewrite of the upstream core. The public `main` remains close to upstream Paper2Agent, while Humanities functionality is layered through Draft PRs. This guide documents the project's research philosophy and validated workflow; it does **not** imply that every experimental feature is available from `main` as a single command.
+Paper2Humanities is being developed as a sidecar extension rather than a rewrite of the upstream core. The public `main` remains close to upstream Paper2Agent, while Humanities functionality is layered through Draft PRs (as of December 2026, `feat/full-text-retrieval`).
 
-When using the project in research, cite the original Paper2Agent/Nature work as appropriate. When reporting use of this Humanities fork, record the commit/branch, source editions, models, prompts/protocol, and human-review procedure.
+What has been checked with a real model, and the limits:
+
+- On 9 questions with a false premise, the agents rejected the premise in all 9. Five answers were published (3 VERIFIED, 2 PARTIAL) and four were withheld.
+- In a 6-turn debate test, the two POSITION turns passed as PARTIAL. All four CRITIQUE and CLOSING turns were withheld by the independent verifier, although the model had rated them as supported.
+  - The main cause: the verifier could not see the opponent's turn, so even sentences summarising the opponent's position were judged unsupported.
+  - This was fixed afterwards, together with a problem from the false-premise test: denials tripped the forbidden-term check.
+  - The fixes have **not been re-tested with a real model.** Critique and closing turns may still be withheld often.
+- Withholding is not a failure; it is the evidence boundary at work. If it shortens your debates, narrow the issue or turn on whole-paper search (7.6).
+
+When using the project in research, cite the original Paper2Agent/Nature work as appropriate. When reporting use of this Humanities fork, record the commit/branch, source editions, models, whether verification was on (`--no-verify`), whether whole-paper search was used, prompts/protocol, and human-review procedure.
 
 **AI-generated dialogue does not replace the source. The primary text remains the final evidentiary authority.**

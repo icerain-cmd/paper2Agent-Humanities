@@ -129,3 +129,58 @@ def retrieve(agent: PaperAgent, query: str, limit: int=6, action: str="SOURCE_RE
         "rejected_candidates":[x.statement_id for x in rows[limit:]],
     }
     return chosen,trace
+
+
+# --- full-text passages ---------------------------------------------------------
+@dataclass(frozen=True)
+class PassageHit:
+    passage_id: str
+    score: float
+    pdf_page: int
+    printed_page: int | None
+    text: str
+
+def _compact(text: str | None) -> str:
+    return "".join((text or "").split())
+
+def _passage_terms(agent, aliases) -> list[tuple[str, set[str], int]]:
+    # Aliases are fixed per agent, so the corpus' term sets are computed once.
+    corpus = agent.page_corpus
+    key = tuple(sorted((k, tuple(sorted(v))) for k, v in aliases.items()))
+    cache = getattr(corpus, "_term_cache", None)
+    if cache is None or cache[0] != key:
+        docs = [(p.passage_id, _terms(p.text, aliases), len(p.text)) for p in corpus.passages]
+        cache = (key, docs)
+        corpus._term_cache = cache
+    return cache[1]
+
+def retrieve_passages(agent, query: str, limit: int = 4,
+                      exclude_spans: tuple[str, ...] = ()) -> tuple[list[PassageHit], dict]:
+    """Search the agent's unreviewed full text. Passages that already contain a selected
+    approved statement's span are skipped (the statement is the better evidence)."""
+    from ..page_corpus import bm25_rank
+    corpus = getattr(agent, "page_corpus", None)
+    if corpus is None or limit <= 0:
+        return [], {"passages_available": False}
+    edition = agent.edition_id or ""
+    requested = requested_editions(query)
+    if edition and requested and not any(x in edition for x in requested):
+        return [], {"passages_available": True, "reason": "EDITION_MISMATCH"}
+    aliases = agent_aliases(agent)
+    ranked = bm25_rank(_terms(query, aliases), _passage_terms(agent, aliases))
+    excluded = [_compact(s) for s in exclude_spans if s]
+    hits, skipped = [], []
+    for pid, score in ranked:
+        passage = corpus.by_id[pid]
+        compact = _compact(passage.text)
+        if any(span and span in compact for span in excluded):
+            skipped.append(pid)
+            continue
+        hits.append(PassageHit(pid, score, passage.pdf_page, passage.printed_page, passage.text))
+        if len(hits) >= limit:
+            break
+    return hits, {"passages_available": True,
+                  "passage_candidate_count": len(ranked),
+                  "selected_passage_ids": [h.passage_id for h in hits],
+                  "passage_scores": {h.passage_id: round(h.score, 6) for h in hits},
+                  "skipped_as_covered_by_statement": skipped[:20]}

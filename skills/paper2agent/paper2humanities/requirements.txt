@@ -1,0 +1,7 @@
+# Paper2Humanities runtime (CLI debate, web API/UI, PDF onboarding).
+# Tested on Python 3.10-3.14 (Linux) and 3.14 (Windows 11).
+fastapi>=0.110
+uvicorn>=0.27
+pydantic>=2
+pypdf>=4.0
+python-multipart>=0.0.9

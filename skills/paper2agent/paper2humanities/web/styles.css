@@ -31,7 +31,7 @@ textarea:focus,input:focus,select:focus{border-color:#777}
 .turn-card{max-width:860px;border:1px solid var(--line);border-radius:16px;background:#fff;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,.025)}
 .turn-card:nth-child(even){align-self:flex-end}.turn-top{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:11px}.speaker{font-size:14px;font-weight:800}.action{font-size:11px;border-radius:999px;padding:4px 8px;background:var(--soft);color:var(--muted);font-weight:700}
 .turn-text{font-size:15px;line-height:1.72;white-space:pre-wrap}
-.turn-foot{display:flex;gap:8px;align-items:center;margin-top:14px}.verify{font-size:11px;font-weight:700}.verify.PASS,.verify.VERIFIED{color:var(--good)}.verify.PARTIAL,.verify.UNVERIFIED{color:var(--warn)}.verifier-note{font-size:12px;color:var(--warn);margin-top:6px}.verify.REJECTED{color:var(--bad)}.verify.ABSTAINED{color:var(--warn)}
+.turn-foot{display:flex;gap:8px;align-items:center;margin-top:14px}.verify{font-size:11px;font-weight:700}.verify.PASS,.verify.VERIFIED{color:var(--good)}.verify.PARTIAL,.verify.UNVERIFIED{color:var(--warn)}.unreviewed{color:var(--warn);font-weight:700}.verifier-note{font-size:12px;color:var(--warn);margin-top:6px}.verify.REJECTED{color:var(--bad)}.verify.ABSTAINED{color:var(--warn)}
 .evidence-toggle{border:0;background:transparent;color:#4b4b47;padding:0;font-size:12px;text-decoration:underline;cursor:pointer}
 .evidence-box{display:none;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.evidence-box.open{display:block}
 .evidence-item{padding:8px 0}.evidence-title{font-size:12px;font-weight:700}.evidence-span{font-size:12px;color:var(--muted);line-height:1.55;margin-top:4px}

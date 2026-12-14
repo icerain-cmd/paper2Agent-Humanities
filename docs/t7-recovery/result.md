@@ -2,7 +2,7 @@
 
 **FINAL_STATUS=COMPLETE**
 
-지정한 `/home/leeyongwook/p2a-live-agent-debate`, `feat/live-agent-debate`에서 복구했다. 다른 두 작업본은 수정하지 않았다. 공개 정본 주소는 [https://lab-pc2.taile8e20d.ts.net:8443/](https://lab-pc2.taile8e20d.ts.net:8443/)이며 기존 소유자 인증 후 Debate UI로 열린다. 등록한 새 에이전트는 **이용욱 — 기술생성시대의 매체미학**, ID `paper-e538b7cd3af7190f`다.
+지정한 `~/p2a-live-agent-debate`, `feat/live-agent-debate`에서 복구했다. 다른 두 작업본은 수정하지 않았다. 공개 정본 주소는 [https://lab-pc2.taile8e20d.ts.net:8443/](https://lab-pc2.taile8e20d.ts.net:8443/)이며 기존 소유자 인증 후 Debate UI로 열린다. 등록한 새 에이전트는 **이용욱 — 기술생성시대의 매체미학**, ID `paper-e538b7cd3af7190f`다.
 
 ## 원인과 수정
 
@@ -40,13 +40,13 @@
 
 작업 시작 시 실행 프로세스와 PID 파일이 달랐고, 수동 실행은 기본 `agent_store`를 사용하면서 서비스 `.env`를 로드하지 않았다. 실제 실행 DB에는 33개 기존 세션이 있었지만 설정된 별도 데이터 폴더는 다른 DB였다. 코드·두 DB·active 디렉터리를 백업했다.
 
-새 등록과 실제 기존 세션을 유지하기 위해 로컬 `debate.env`의 **P2H_DATA_DIR만 현재 실제 데이터 경로**인 `/home/leeyongwook/p2a-live-agent-debate/skills/paper2agent/paper2humanities/agent_store`로 맞췄다. DB·agent_store·원본 PDF를 옮기거나 삭제하지 않았다. 이전 별도 데이터 폴더도 그대로다. 모델·소유자 자격 증명은 바꾸지 않았다. 현재 경로가 앞으로의 정상 서비스 기동 경로다.
+새 등록과 실제 기존 세션을 유지하기 위해 로컬 `debate.env`의 **P2H_DATA_DIR만 현재 실제 데이터 경로**인 `~/p2a-live-agent-debate/skills/paper2agent/paper2humanities/agent_store`로 맞췄다. DB·agent_store·원본 PDF를 옮기거나 삭제하지 않았다. 이전 별도 데이터 폴더도 그대로다. 모델·소유자 자격 증명은 바꾸지 않았다. 현재 경로가 앞으로의 정상 서비스 기동 경로다.
 
 표준 controller를 분리된 session으로 기동해 도구 실행 종료에도 backend가 남도록 했다. 기동 후 공개 anonymous root는 401, 기존 owner 인증 root는 307 → `/debate` → 200이다. health는 인증 없이 200이며 기존 세 built-in과 새 등록 에이전트가 모두 로드된다. 인증된 실제 브라우저에서 재시작 후 4 agents·새 논문 표시·JavaScript 오류 0을 확인했다. 초기 수동 실행의 무인증 상태를 최종 운영 상태로 유지한 것은 아니다. 기존 설정에 있던 소유자 인증을 정상 로드했다.
 
 최종 DB는 기존 33개 session ID를 모두 보존하고 실제 회귀 토론 2개만 추가해 35개다. DB schema 변경·session 삭제·built-in 변경·Benjamin V2/V3 corpus 병합은 0이다. nginx 설정과 포트 8765/8766도 그대로다. 인증 파일과 그 백업은 Git에 포함하지 않았다.
 
-백업: `/home/leeyongwook/.local/state/paper2agent-humanities/backups/t7-20261004T120519Z`. 초기 working-tree patch, 기존 두 DB/active, 초기 code, `.env`, 최종 검토 source, 로컬 상세 review 증거를 보존했다. rollback은 여기의 관리 코드·환경 파일로 수행할 수 있으며 현재 운영 DB를 초기 backup으로 덮어쓰지 않아야 신규 등록과 토론이 보존된다.
+백업: `~/.local/state/paper2agent-humanities/backups/t7-20261004T120519Z`. 초기 working-tree patch, 기존 두 DB/active, 초기 code, `.env`, 최종 검토 source, 로컬 상세 review 증거를 보존했다. rollback은 여기의 관리 코드·환경 파일로 수행할 수 있으며 현재 운영 DB를 초기 backup으로 덮어쓰지 않아야 신규 등록과 토론이 보존된다.
 
 ## 회귀 검증
 
@@ -68,7 +68,7 @@ Git 추적 코드 변경은 다음 5개다. 여기에 `docs/t7-recovery/` 보고
 - `skills/paper2agent/paper2humanities/web/app.js`
 - `skills/paper2agent/paper2humanities/tests/test_pdf_ingestion.py`
 
-로컬 운영 설정: `/home/leeyongwook/.config/paper2agent/debate.env`의 데이터 경로만 변경했다.
+로컬 운영 설정: `~/.config/paper2agent/debate.env`의 데이터 경로만 변경했다.
 
 복구 commit: `46adde6457af1cb51d260f916503d154d0ee6cc4`.
 

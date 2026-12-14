@@ -18,3 +18,6 @@ venv/
 
 # Local Paper2Agent-Humanities onboarding runtime data
 skills/paper2agent/paper2humanities/agent_store/
+
+# Full-text page corpora contain source text (often private/copyrighted). Never commit.
+*.pages.json

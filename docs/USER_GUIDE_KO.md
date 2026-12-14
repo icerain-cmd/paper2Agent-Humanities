@@ -1,6 +1,6 @@
 # Paper2Agent-Humanities 사용자 매뉴얼
 
-> **상태:** 실험적 인문학 확장판입니다. 기본 Paper2Agent는 `main`에 있고, Paper2Humanities의 근거 기반 대화 기능은 Draft PR에서 개발·검증 중입니다. 연구 결과를 인용·출판하기 전에는 반드시 원문을 직접 확인하십시오.
+> **상태:** 실험적 인문학 확장판입니다. 기본 Paper2Agent는 `main`에 있고, Paper2Humanities의 근거 기반 대화 기능은 Draft PR에서 개발·검증 중입니다(현재 실행 가능한 브랜치: `feat/full-text-retrieval`). 설치는 [INSTALL.md](INSTALL.md)를 보십시오. 연구 결과를 인용·출판하기 전에는 반드시 원문을 직접 확인하십시오.
 
 ## 1. 무엇을 위한 도구인가
 
@@ -20,14 +20,14 @@ Paper2Agent-Humanities는 논문을 단순 요약하는 대신 **각 논문을 �
 ## 2. 시작하기
 
 ### 요구 환경
-Git, Python, Claude Code·Codex 등 skill/shell 지원 코딩 에이전트, 분석할 PDF 또는 원문이 필요합니다.
+Git, Python 3.10 이상, Codex CLI(ChatGPT 계정 로그인), 분석할 PDF 또는 원문이 필요합니다. Paper2Skill 단계를 쓰려면 Claude Code·Codex 등 skill/shell 지원 코딩 에이전트도 필요합니다. 패키지 설치와 실행 확인은 [INSTALL.md](INSTALL.md)에 정리되어 있습니다.
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
 ```
 
-안정적인 원본 기능은 루트 `README.md`와 `skills/paper2agent/SKILL.md`를 따르십시오. Paper2Humanities 실험 기능은 관련 Draft PR을 확인하십시오.
+안정적인 원본 기능은 루트 `README.md`와 `skills/paper2agent/SKILL.md`를 따르십시오. Paper2Humanities 실험 기능은 7절을 따르십시오.
 
 ### 권장 순서
 
@@ -124,72 +124,86 @@ Paper Agent는 실제 저자의 의식이나 의도를 재현하지 않습니다
 
 ## 7. 따라하기: 실제 Live Debate 실행
 
-현재 범용 Live Debate 실행기는 `main`이 아니라 **`feat/live-agent-debate` 브랜치**에 있습니다. 아래 절차는 현재 저장소에서 실제 확인된 파일과 옵션만 사용합니다.
+현재 토론 실행기, 웹 화면, 독립 검증, 논문 전체 검색은 `main`이 아니라 **`feat/full-text-retrieval` 브랜치**에 있습니다(Draft PR #7·#8). 설치는 [INSTALL.md](INSTALL.md)를 따르십시오. 아래는 설치를 마쳤다는 전제입니다.
 
 ### 7.1 저장소와 실험 브랜치 준비
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
-git switch feat/live-agent-debate
+git switch feat/full-text-retrieval
+pip install -r skills/paper2agent/paper2humanities/requirements.txt
+codex login
 ```
 
-Codex가 설치되어 있고 모델을 호출할 수 있는 환경이 필요합니다. 실행기는 PATH의 `codex`를 먼저 찾고, 없으면 `~/.local/bin/codex`를 확인합니다.
+Codex CLI가 설치되어 있고 본인 ChatGPT 계정으로 로그인되어 있어야 합니다. 모든 모델 호출은 그 계정의 사용량을 씁니다.
 
-### 7.2 현재 등록된 샘플 Paper Agent 확인
+### 7.2 기본 제공 Paper Agent
 
-현재 Live Debate 브랜치의 fixture에는 다음 연구용 Agent가 포함되어 있습니다.
+| Agent ID | 문헌 |
+|---|---|
+| `benjamin-artwork-v2` | 벤야민, 「기술복제시대의 예술작품」 제2판 |
+| `benjamin-artwork-v3` | 같은 글 제3판 |
+| `lee-aura-2019` | 이용욱(2019), 「기술편집시대 아우라 연구의 방향성」 |
 
-- `benjamin-artwork-v2-agent.json`
-- `benjamin-artwork-v3-agent.json`
-- `lee-aura-2019-agent.json`
-- `lee-aura-2019-phase2-agent.json`
+fixture 위치는 `skills/paper2agent/paper2humanities/fixtures/`입니다. 이 폴더의 `concept-aliases.json`(개념 동의어표)과 `lee-aura-2019-evidence-index.json`, `lee-aura-2019-phase2-agent.json`은 토론 Agent로 등록되지 않는 보조 자료입니다.
 
-fixture 위치:
-
-```text
-skills/paper2agent/paper2humanities/fixtures/
-```
-
-Benjamin V2와 V3는 서로 다른 판본이므로 별도 Agent로 유지됩니다.
+Benjamin V2와 V3는 서로 다른 판본이므로 별도 Agent로 유지됩니다. 질문이 다른 판본만 지정하면("제3판에서…") 그 Agent는 `EDITION_MISMATCH`로 답하지 않습니다. 두 판본을 비교하는 질문("제2판과 제3판의…")이면 각 판본 Agent가 자기 판본으로만 답합니다.
 
 ### 7.3 벤야민–이용욱 토론 실행
 
-저장소 루트에서 다음 형식으로 실행합니다.
+저장소 루트에서:
 
 ```bash
 python skills/paper2agent/paper2humanities/scripts/run_live_debate.py \
   --agents benjamin-artwork-v2 lee-aura-2019 \
   --topic "기술적 복제와 아우라의 변형은 어떻게 이해해야 하는가?" \
-  --turns 8 \
+  --turns 6 \
   --json-out debate-result.json
 ```
 
-실행기의 기본 모델은 현재 코드상 `gpt-6-sol`, 기본 토론 길이는 **전체 8턴**입니다. `--turns 8`은 각 Agent가 8번씩 말한다는 뜻이 아니라 **세션 전체 발언 수가 8개**라는 뜻입니다.
+- `--turns`는 **세션 전체 발언 수**입니다. 각 Agent가 6번씩 말한다는 뜻이 아닙니다. 마지막 턴들은 CLOSING에 예약되므로 짧게 잡아도 마무리 발언이 남습니다. 기본값은 8입니다.
+- `--model`의 기본값은 `gpt-6-sol`입니다. 계정에서 쓸 수 있는 다른 모델 ID를 줄 수 있습니다.
+- 턴마다 발언 생성 1회와 독립 검증 1회가 호출됩니다. `--no-verify`로 검증을 끌 수 있지만, 그러면 모델의 자기 평가만 남으므로 연구용으로는 권장하지 않습니다.
 
-다른 모델을 사용할 수 있는 환경이라면:
+### 7.4 결과 읽는 법
 
-```bash
-python skills/paper2agent/paper2humanities/scripts/run_live_debate.py \
-  --agents benjamin-artwork-v3 lee-aura-2019 \
-  --topic "집중과 산만, 기술 매체의 수용 방식은 어떻게 연결되는가?" \
-  --turns 10 \
-  --model <사용 가능한 모델 ID> \
-  --json-out debate-result.json
+터미널에는 턴마다 Agent, 행동 유형, 발언, 근거, 검증 결과가 나옵니다.
+
+```text
+[3/6] lee-aura-2019 · CRITIQUE
+...발언...
+  evidence: LEE-S03@p5(printed p.112), lee-aura-2019-P0021@p7(printed p.114) [unreviewed passage]
+  verification: PARTIAL
+  verifier note: ...
 ```
 
-터미널에는 각 턴마다 Agent, 행동 유형, 발언, 근거 ID와 페이지가 표시됩니다. 충분한 근거가 없으면 `ABSTAIN`이 표시될 수 있습니다. 이는 실패가 아니라 근거 경계를 지키는 정상 동작입니다.
+**검증 상태**. 발언을 만든 모델과 별개로, 대화 이력 없이 근거만 받은 검증 호출이 판정합니다.
 
-### 7.4 결과 저장과 연구노트 만들기
+| 상태 | 뜻 | 연구자가 할 일 |
+|---|---|---|
+| `VERIFIED` | 인용한 근거가 발언을 직접 뒷받침함 | 그래도 원문 페이지로 확인 |
+| `PARTIAL` | 일부만 뒷받침. 한정 문구(qualification)가 붙음 | 한정 문구를 읽고 근거가 닿지 않는 부분을 가려냄 |
+| `UNVERIFIED` | 반박되지는 않았지만 확인도 안 됨 | 가설로만 취급 |
+| `REJECTED` | 근거가 발언을 뒷받침하지 않아 **발언 보류** | 아래 "보류된 후보" 확인 |
+| `ABSTAINED` | Agent가 근거 부족으로 스스로 발언하지 않음 | 정상 동작. 질문을 좁히거나 다른 문헌 필요 |
+
+**보류된 후보**. 검증에서 떨어진 발언은 공개 본문 대신 "발언을 보류합니다"가 나오지만, 원래 후보 문장과 검증자의 거절 사유(`verifier note`)는 JSON 기록과 내보내기 파일에 남습니다. 왜 떨어졌는지 읽는 것이 그 자체로 유용한 연구 정보입니다. 근거가 약한 지점, 또는 Agent가 자기 문헌을 넘어 말하려 한 지점이기 때문입니다.
+
+**미검토 원문 구절**. `[unreviewed passage]` 표시가 붙은 근거는 연구자가 승인한 statement가 아니라 원문 전문에서 찾아온 구절입니다(7.6). 이런 근거로는 해석(`INTERPRETATION`)만 할 수 있고, 저자의 주장(`AUTHOR_CLAIM`)이나 직접 인용(`SOURCE_QUOTE`)의 근거가 될 수 없습니다. `printed p.`는 학술지 인쇄 쪽수, `p`는 PDF 쪽 번호입니다. 논문에 인용할 때는 인쇄 쪽수를 원문에서 확인하십시오.
+
+### 7.5 결과 저장과 연구노트 만들기
 
 `--json-out`으로 저장한 JSON은 토론 세션의 연구 기록입니다. 원본을 보존하고 별도의 연구노트에서 다음을 기록하는 방식을 권장합니다.
 
 ```text
 연구질문:
 사용한 Agent / 판본:
+브랜치·커밋 / 모델:
 토론 세션 파일:
 핵심 충돌:
 가장 강한 반론:
+보류된 후보와 거절 사유:
 내 논문의 수정 필요 지점:
 Artura 후보:
 추가 원문 검증:
@@ -199,37 +213,48 @@ Artura 후보:
 
 특히 **Artura 후보**는 토론 결과의 결론과 분리하십시오. 순간적 통찰은 연구 가설의 시작점이지 검증 완료된 지식이 아닙니다.
 
-### 7.5 웹 인터페이스 실행
+### 7.6 논문 전체 검색 켜기(선택)
 
-Live Debate 브랜치에는 로컬 API와 웹 UI도 포함되어 있습니다. API 실행 스크립트는 다음과 같습니다.
+기본적으로 Agent는 승인된 statement만 근거로 씁니다. Lee 2019의 41개 시험 질문 가운데 22개는 승인 statement가 없는 페이지를 겨냥했습니다. 41개 전체에서 정답 페이지를 근거로 가져온 비율은 statement만으로 37%, 원문 PDF를 페이지 단위로 색인해 함께 쓰면 93%였습니다.
 
 ```bash
-python skills/paper2agent/paper2humanities/scripts/serve_debate_api.py \
-  --host 127.0.0.1 \
-  --port 8765
+python skills/paper2agent/paper2humanities/scripts/build_page_corpus.py \
+  --agent skills/paper2agent/paper2humanities/fixtures/lee-aura-2019-agent.json \
+  --pdf /path/to/원문.pdf --out-dir ~/p2h-corpus
+export P2H_PAGE_CORPUS_DIR=~/p2h-corpus
 ```
 
-기본 포트는 `8765`입니다. 관련 웹 자산은 다음 위치에 있습니다.
+PDF의 해시가 Agent에 기록된 원문과 같아야 하며, 다른 판본이나 재출력 PDF는 거부됩니다. 샘플 Agent에는 저작권 때문에 원문 텍스트가 들어 있지 않으므로 원문 PDF를 직접 갖고 있어야 합니다. 만들어진 `*.pages.json`에는 원문이 들어 있으니 공유·커밋하지 마십시오. 자세한 내용은 [FULL_TEXT_RETRIEVAL.md](FULL_TEXT_RETRIEVAL.md)를 보십시오.
 
-```text
-skills/paper2agent/paper2humanities/web/
+### 7.7 웹 인터페이스 실행
+
+```bash
+python skills/paper2agent/paper2humanities/scripts/serve_debate_api.py --host 127.0.0.1 --port 8765
 ```
 
-이 기능 역시 현재 실험 브랜치 기능이므로 공개 서비스용 안정판으로 간주하지 마십시오.
+브라우저에서 `http://127.0.0.1:8765/debate`를 엽니다. Agent 선택, 토론 진행, 중간 개입, 중단된 세션 재개, Markdown/JSON/PDF 내보내기, 새 Agent 등록을 할 수 있습니다. 내보내기 파일에도 검증 상태, 검증자 메모, 보류된 후보, 인쇄 쪽수, 미검토 구절 표시가 들어갑니다.
+
+세션 기록은 `P2H_DATA_DIR`(기본값: 스킬 폴더 안 `agent_store/`)에 저장됩니다. 저장소 밖 경로를 지정해 두는 편이 안전합니다. 다른 사람이 접속하게 하려면 `P2H_AUTH_USER`·`P2H_AUTH_PASSWORD`를 설정하고 TLS 뒤에 두십시오. 접속자의 토론도 모두 서버 주인의 Codex 계정으로 호출됩니다.
 
 ## 8. 내 논문을 Paper Agent로 추가하려면
 
 여기서는 **자동화된 것과 아직 연구자가 해야 하는 것을 구분하는 것이 중요합니다.**
 
-현재 저장소에는 이미 구축된 fixture Agent를 선택해 Live Debate를 실행하는 범용 runtime이 있습니다. 그러나 임의의 인문학 PDF를 넣으면 완성된 Humanities Agent가 자동 등록되는 단일 명령은 아직 `main`의 안정 기능으로 제공되지 않습니다.
+웹 화면의 **새 Scholarly Agent 등록 → 논문 PDF**에 초안 작성 흐름이 있습니다. 그러나 이 흐름이 만드는 것은 **검토용 초안**이지 검증이 끝난 Agent가 아닙니다.
 
-따라서 새 논문은 다음 절차로 추가하는 것이 안전합니다.
+### 8.1 웹 화면에서 PDF로 초안 만들기
 
-### 8.1 원문을 먼저 Paper2Skill로 검증
+1. **PDF**: 텍스트 레이어가 있는 PDF를 올립니다(최대 25MB). 스캔 PDF는 품질 검사에서 막힙니다.
+2. **Extract**: 페이지별 텍스트 추출 품질을 확인합니다.
+3. **Metadata**: 제목, 저자, Paper ID(`author-year-short-title` 형식), 연도, 학술지, DOI를 직접 확인·수정합니다.
+4. **Statements**: Codex가 statement 후보를 만듭니다. 후보마다 유형과 페이지를 보고 승인하거나 버립니다. "고신뢰 Author Claim 승인" 버튼은 신뢰도 0.9 이상인 `AUTHOR_CLAIM` 후보를 한꺼번에 승인하는 편의 기능일 뿐이니, 승인 뒤에도 원문과 대조하십시오.
+5. **Build → Register**: 승인한 후보로 Agent를 만들고 등록합니다. 이렇게 만든 Agent에는 전문 검색 색인이 자동으로 들어갑니다.
 
-논문 PDF를 바로 역할극 프롬프트에 넣지 마십시오. Paper2Skill의 source verification을 먼저 거쳐 페이지와 source identity를 확인합니다.
+**주의.** 4단계의 후보 문장은 모델이 쓴 것입니다. 원문에 없는 표현이나 잘못된 페이지가 섞일 수 있습니다. 승인은 연구자가 원문을 읽고 하는 판단입니다.
 
-코딩 에이전트에게는 다음과 같은 요청을 사용할 수 있습니다.
+### 8.2 Paper2Skill로 먼저 검증하는 길
+
+원문의 페이지 정합성이 특히 중요하거나 PDF 품질이 낮으면, 웹 화면 대신 Paper2Skill의 source verification을 먼저 거치는 편이 안전합니다. 코딩 에이전트에게는 다음과 같이 요청할 수 있습니다.
 
 ```text
 이 논문을 Paper2Skill로 처리해라.
@@ -241,12 +266,14 @@ reviewed source bundle을 준비해라. 저자 주장과 해석을 구분하고
 작업 폴더: <PROJECT_DIR>
 ```
 
-### 8.2 Paper Agent의 최소 조건
+결과로 나온 Agent JSON은 웹 화면의 **Agent JSON** 탭으로 등록합니다.
+
+### 8.3 Paper Agent의 최소 조건
 
 새 Agent를 토론에 넣기 전에 최소한 다음이 있어야 합니다.
 
 - 고유한 `paper_id / agent_id`
-- 정확한 저자·논문·판본 정보
+- 정확한 저자·논문·판본 정보와 원문 SHA-256
 - 검토된 evidence index
 - 근거 statement ID
 - 실제 페이지 정보
@@ -255,7 +282,7 @@ reviewed source bundle을 준비해라. 저자 주장과 해석을 구분하고
 
 논문의 저자가 나 자신이라 해도 같은 기준을 적용하십시오.
 
-### 8.3 등록 후 먼저 단독 검증
+### 8.4 등록 후 먼저 단독 검증
 
 바로 다중 토론을 시작하지 말고 먼저 새 Agent에게 자기 논문에 대한 질문을 던집니다.
 
@@ -264,9 +291,9 @@ reviewed source bundle을 준비해라. 저자 주장과 해석을 구분하고
 3. 해석이 필요한 문장과 저자의 직접 주장을 구분하라.
 4. 근거가 없는 질문에는 답하지 말고 `UNRESOLVED` 또는 abstain하라.
 
-이 단계에서 잘못된 저자 귀속이나 가짜 페이지가 나오면 토론에 투입하지 마십시오.
+틀린 전제를 일부러 넣은 질문도 몇 개 던져 보십시오. Agent가 전제를 받아들이지 않고 바로잡거나 발언을 보류해야 정상입니다. 이 단계에서 잘못된 저자 귀속이나 가짜 페이지가 나오면 토론에 투입하지 마십시오.
 
-### 8.4 두 Agent로 시작하고 세 Agent로 확장
+### 8.5 두 Agent로 시작하고 세 Agent로 확장
 
 처음에는 **2개 Agent + 하나의 명확한 쟁점**이 가장 좋습니다. 토론이 안정된 뒤 세 번째 논문을 추가하십시오.
 
@@ -301,8 +328,14 @@ Agent 간 충돌에서 새로운 연결, 반론, Artura 후보를 찾습니다.
 
 ## 10. 현재 구현 상태와 인용
 
-Paper2Humanities는 upstream core를 덮어쓰지 않는 sidecar 확장으로 개발 중입니다. 현재 `main`은 원본 Paper2Agent에 가깝고 Humanities 기능은 Draft PR에 단계적으로 쌓여 있습니다. 따라서 이 문서는 현재 연구 철학과 검증된 워크플로를 안내하며, 모든 실험 기능이 `main`에서 단일 명령으로 제공된다는 뜻은 아닙니다.
+Paper2Humanities는 upstream core를 덮어쓰지 않는 sidecar 확장으로 개발 중입니다. 현재 `main`은 원본 Paper2Agent에 가깝고 Humanities 기능은 Draft PR에 단계적으로 쌓여 있습니다(2026년 12월 기준 `feat/full-text-retrieval`).
 
-연구에 사용할 때는 원본 Paper2Agent/Nature 논문을 적절히 인용하고, Humanities 확장을 사용했다면 commit/branch, source 판본, 모델, 프롬프트·프로토콜, 인간 검토 절차도 기록하십시오.
+실제 모델로 확인한 범위와 한계:
+
+- 틀린 전제를 넣은 질문 9개에서 Agent는 9개 모두 전제를 받아들이지 않았습니다. 5개는 공개(VERIFIED 3, PARTIAL 2), 4개는 보류되었습니다.
+- 6턴 토론 시험에서는 POSITION 두 턴이 PARTIAL로 통과했지만, CRITIQUE·CLOSING 네 턴은 모델이 스스로 "근거 있음"이라 평가했는데도 독립 검증에서 모두 보류되었습니다. 주된 원인은 검증자가 상대 발언을 보지 못해 상대 입장을 요약한 문장까지 근거 없음으로 판정한 것이었습니다. 이 문제와, 틀린 전제 시험에서 드러난 부정문의 금지어 차단 문제를 이후 수정했지만, **수정 후 실제 모델로 다시 시험하지는 않았습니다.** 비판·마무리 턴이 여전히 자주 보류될 수 있습니다.
+- 보류는 실패가 아니라 근거 경계가 작동한 결과입니다. 다만 보류가 많으면 토론이 짧아지므로, 쟁점을 좁히거나 전문 검색(7.6)을 켜 보십시오.
+
+연구에 사용할 때는 원본 Paper2Agent/Nature 논문을 적절히 인용하고, Humanities 확장을 사용했다면 commit/branch, source 판본, 모델, 검증 사용 여부(`--no-verify`), 전문 검색 사용 여부, 프롬프트·프로토콜, 인간 검토 절차도 기록하십시오.
 
 **AI가 생성한 토론은 문헌을 대체하지 않습니다. 가장 중요한 근거는 언제나 원문입니다.**

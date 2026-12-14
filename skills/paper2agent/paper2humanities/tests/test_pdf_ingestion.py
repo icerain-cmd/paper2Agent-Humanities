@@ -68,6 +68,13 @@ def test_pdf_ingestion_review_build_pipeline():
         assert len(agent["statements"])==3
         external=next(s for s in agent["statements"] if s["evidence_voice"]=="EXTERNAL")
         assert external["author"]=="Walter Benjamin"
+        # Whole-paper search: the full text is embedded and loads as unreviewed passages.
+        assert agent["page_corpus"]["source_sha256"]==agent["source"]["sha256"]
+        assert len(agent["page_corpus"]["pages"])==3
+        from paper2humanities import PaperAgent
+        loaded=PaperAgent.from_json(onboarding.active_dir/"synthetic-aura-test"/"agent.json")
+        assert loaded.page_corpus is not None and loaded.page_corpus_problem is None
+        assert any("comparison with other media theories" in x.text for x in loaded.page_corpus.passages)
 
 def test_low_text_pdf_is_rejected():
     with tempfile.TemporaryDirectory() as td:

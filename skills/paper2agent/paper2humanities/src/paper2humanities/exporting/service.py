@@ -15,6 +15,19 @@ def _slug(text:str,limit:int=80)->str:
     return (s or "debate")[:limit]
 
 
+UNREVIEWED_LABEL="unreviewed full-text passage"
+
+def page_label(ev:dict)->str:
+    """'p.24 (printed p.270)' when the printed page is known; PDF page otherwise."""
+    page=ev.get("page")
+    if not page:
+        return "page n/a"
+    printed=ev.get("printed_page")
+    return f"p.{page} (printed p.{printed})" if printed else f"p.{page}"
+
+def is_unreviewed(ev:dict)->bool:
+    return ev.get("review_status")=="UNREVIEWED"
+
 VERIFICATION_LABELS={
     "VERIFIED":"independently verified",
     "PARTIAL":"partially supported - see verifier note",
@@ -65,6 +78,8 @@ class DebateExporter:
                     "source_id":ev.get("source_id"),
                     "edition_id":ev.get("edition_id"),
                     "page":ev.get("page"),
+                    "printed_page":ev.get("printed_page"),
+                    "review_status":ev.get("review_status"),
                     "statement_type":ev.get("statement_type"),
                     "evidence_voice":ev.get("evidence_voice"),
                     "text":ev.get("text"),
@@ -141,9 +156,8 @@ class DebateExporter:
                 lines += ["**Grounding**",""]
                 for ev in turn.evidence:
                     sid=ev.get("statement_id") or "unknown"
-                    page=ev.get("page")
-                    page_text=f"p.{page}" if page else "page n/a"
-                    lines.append(f"- `{sid}` · {page_text}")
+                    marker=f" · **{UNREVIEWED_LABEL}**" if is_unreviewed(ev) else ""
+                    lines.append(f"- `{sid}` · {page_label(ev)}{marker}")
                     if ev.get("evidence_span"):
                         lines.append(f"  - Evidence: {ev['evidence_span']}")
                 lines.append("")
@@ -159,7 +173,8 @@ class DebateExporter:
             if ev.get("paper_id"): bits.append(f"paper `{ev['paper_id']}`")
             if ev.get("source_id"): bits.append(f"source `{ev['source_id']}`")
             if ev.get("edition_id"): bits.append(f"edition `{ev['edition_id']}`")
-            if page: bits.append(f"PDF p.{page}")
+            if page: bits.append(f"PDF {page_label(ev)}")
+            if is_unreviewed(ev): bits.append(f"**{UNREVIEWED_LABEL}**")
             if bits: lines.append("- "+" · ".join(bits))
             if ev.get("citation"): lines.append(f"- Citation: {ev['citation']}")
             if ev.get("evidence_span"): lines.append(f"- Evidence span: {ev['evidence_span']}")
@@ -188,9 +203,9 @@ class DebateExporter:
             grounds=[]
             for ev in turn.evidence:
                 sid=escape(str(ev.get("statement_id") or "unknown"))
-                page=escape(str(ev.get("page") or "—"))
                 span=escape(str(ev.get("evidence_span") or ""))
-                grounds.append(f"<li><code>{sid}</code> · p.{page}<div class='span'>{span}</div></li>")
+                marker=f" · <span class='unreviewed'>{UNREVIEWED_LABEL}</span>" if is_unreviewed(ev) else ""
+                grounds.append(f"<li><code>{sid}</code> · {escape(page_label(ev))}{marker}<div class='span'>{span}</div></li>")
             grounding=("<details open><summary>Grounding</summary><ul>"+''.join(grounds)+"</ul></details>") if grounds else ""
             timeline.append(
                 "<section class='turn'>"
@@ -212,10 +227,10 @@ class DebateExporter:
         appendix=[]
         for ev in self._evidence_index(session):
             sid=escape(str(ev.get("statement_id") or "unknown"))
-            page=escape(str(ev.get("page") or "—"))
             span=escape(str(ev.get("evidence_span") or ""))
             citation=escape(str(ev.get("citation") or ""))
-            appendix.append(f"<div class='source'><strong><code>{sid}</code></strong> · p.{page}<div class='small'>{citation}</div><div class='span'>{span}</div></div>")
+            marker=f" · <span class='unreviewed'>{UNREVIEWED_LABEL}</span>" if is_unreviewed(ev) else ""
+            appendix.append(f"<div class='source'><strong><code>{sid}</code></strong> · {escape(page_label(ev))}{marker}<div class='small'>{citation}</div><div class='span'>{span}</div></div>")
 
         return f"""<!doctype html>
 <html lang='ko'><head><meta charset='utf-8'><style>
@@ -234,6 +249,7 @@ ul {{ padding-left:20px; }}
 .verify.PARTIAL, .verify.UNVERIFIED, .verify.PASS, .verify.ABSTAINED {{ color:#9a5b00; }}
 .verify.REJECTED {{ color:#a11; }}
 .note {{ font-size:8pt; color:#6b4a00; margin-top:2px; }}
+.unreviewed {{ color:#9a5b00; font-weight:700; }}
 .meta {{ background:#f8f8f5; border-left:3px solid #c9c9c2; padding:7px 9px; margin:8px 0; font-size:9pt; }}
 .body {{ margin-top:8px; }}
 .span {{ background:#f6f6f2; border-radius:5px; padding:5px 7px; margin-top:3px; font-size:8.5pt; }}

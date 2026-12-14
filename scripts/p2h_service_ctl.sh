@@ -1,12 +1,23 @@
 #!/bin/sh
 set -eu
-APP_ROOT="/home/leeyongwook/p2a-live-agent-debate/skills/paper2agent/paper2humanities"
-STATE="/home/leeyongwook/.local/state/paper2agent-humanities"
-ENV_FILE="/home/leeyongwook/.config/paper2agent/debate.env"
+# Paths are derived, not hard-coded. Override any of them with the environment variables below.
+#   REPO_ROOT  - the checkout this script lives in
+#   P2H_HOME   - home of the user who owns the checkout (so the script also works when run as root
+#                from a boot hook)
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+P2H_HOME="${P2H_HOME:-$(getent passwd "$(stat -c %U "$REPO_ROOT")" | cut -d: -f6)}"
+APP_ROOT="$REPO_ROOT/skills/paper2agent/paper2humanities"
+STATE="${P2H_STATE_DIR:-$P2H_HOME/.local/state/paper2agent-humanities}"
+ENV_FILE="${P2H_ENV_FILE:-$P2H_HOME/.config/paper2agent/debate.env}"
+# Node.js (for an npm-installed codex): P2H_NODE_BIN, else the newest nvm install, if any.
+NODE_BIN="${P2H_NODE_BIN:-}"
+if [ -z "$NODE_BIN" ]; then
+  for d in "$P2H_HOME"/.nvm/versions/node/*/bin; do [ -d "$d" ] && NODE_BIN="$d"; done
+fi
 BACKEND_PID="$STATE/backend.pid"
 NGINX_PID="$STATE/nginx/nginx.pid"
 LOG="$STATE/logs/backend.log"
-PATH="/home/leeyongwook/.local/bin:/home/leeyongwook/.nvm/versions/node/v26.6.0/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+PATH="$P2H_HOME/.local/bin:${NODE_BIN:+$NODE_BIN:}/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export PATH
 mkdir -p "$STATE/logs" "$STATE/nginx"
 [ -f "$ENV_FILE" ] && set -a && . "$ENV_FILE" && set +a
@@ -44,7 +55,7 @@ start_backend() {
 start_nginx() {
   if nginx_alive; then return 0; fi
   rm -f "$NGINX_PID"
-  /usr/sbin/nginx -c /home/leeyongwook/p2a-live-agent-debate/deploy/paper2agent-nginx.conf -p "$STATE/nginx/"
+  /usr/sbin/nginx -c "$REPO_ROOT/deploy/paper2agent-nginx.conf" -p "$STATE/nginx/"
 }
 
 stop_all() {

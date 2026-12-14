@@ -57,6 +57,13 @@ Output action must exactly equal INPUT_ACTION. For grounded turns, support_ids/p
 evidence_span must copy one supplied span exactly. actor_paper and actor_edition_id must match the agent.
 CRITIQUE uses statement_type CRITIQUE; RESPONSE uses INTERPRETATION; RESEARCH_QUESTION and SYNTHESIS use AI_SYNTHESIS;
 INTERPRETATION uses INTERPRETATION. Split grounded claims into claim-level entries.
+
+Evidence review status:
+- review_status REVIEWED: researcher-approved statements with known voice (AUTHOR or EXTERNAL).
+- statement_type UNREVIEWED_PASSAGE / review_status UNREVIEWED: raw full-text passages from your own paper.
+  Nobody has checked whose voice they carry (the author, or someone the author quotes).
+  You may use them for INTERPRETATION, CRITIQUE or synthesis, phrased as what the text says on that page.
+  Never type a claim or the turn as AUTHOR_CLAIM or SOURCE_QUOTE when it rests on an unreviewed passage.
 """
 
 VERIFIER_CONTRACT="""You are an independent evidence verifier, not the debater.
@@ -214,6 +221,13 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
             raise ValueError("page/support mismatch")
         if not _span_matches_evidence(raw.get("evidence_span"),[allowed[s] for s in raw["support_ids"]]):
             raise ValueError("evidence_span is not copied from the cited evidence")
+        unreviewed={s for s in raw["support_ids"] if allowed[s].get("review_status")=="UNREVIEWED"}
+        attributed={"AUTHOR_CLAIM","SOURCE_QUOTE"}
+        if unreviewed and raw["statement_type"] in attributed:
+            raise ValueError("unreviewed full-text passage cannot ground an AUTHOR_CLAIM or SOURCE_QUOTE")
+        for claim in raw.get("claims") or []:
+            if claim.get("statement_type") in attributed and set(claim.get("support_ids") or ())&unreviewed:
+                raise ValueError("unreviewed full-text passage cannot ground an author-attributed claim")
         thesis=(raw.get("thesis") or "").strip()
         target_claim=(raw.get("target_claim") or "").strip()
         stance=raw.get("stance_update")
@@ -307,4 +321,5 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
         thesis=raw.get("thesis"),target_claim=raw.get("target_claim"),
         stance_update=raw.get("stance_update"),unresolved_point=raw.get("unresolved_point"),
         verifier_note=verifier_note,
+        unreviewed_support_ids=[s for s in raw["support_ids"] if allowed[s].get("review_status")=="UNREVIEWED"],
     ),trace

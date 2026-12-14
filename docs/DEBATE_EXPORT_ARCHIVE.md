@@ -18,7 +18,7 @@ The current live session also exposes the same three formats after a session sta
 
 Generated files are stored outside the Git worktree:
 
-`/home/leeyongwook/.local/share/paper2agent-humanities/exports/<session_id>/`
+`~/.local/share/paper2agent-humanities/exports/<session_id>/`
 
 Each requested format is written to this folder before being returned to the browser.
 

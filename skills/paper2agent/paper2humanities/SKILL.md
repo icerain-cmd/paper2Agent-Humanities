@@ -35,3 +35,10 @@ re-ingest the paper here and do not bypass Paper2Skill page review or source has
 The implementation is in `src/paper2humanities/`. Tests are in `tests/`.
 The Lee Yongwook Phase-1 fixture is under `fixtures/`; the original PDF is not
 committed. Its source SHA-256 and Google Drive identity are recorded instead.
+
+## Whole-paper search
+
+An agent may carry a full-text page corpus (`page_corpus`, `page_corpus_file` or
+`P2H_PAGE_CORPUS_DIR`; see `docs/FULL_TEXT_RETRIEVAL.md`). Its passages are UNREVIEWED evidence
+with UNKNOWN voice: they may support interpretation, critique and synthesis, and never an
+`AUTHOR_CLAIM` or `SOURCE_QUOTE`. Never commit a page corpus of a private or copyrighted source.

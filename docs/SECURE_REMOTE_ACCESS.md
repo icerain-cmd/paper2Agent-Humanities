@@ -63,7 +63,7 @@ Two independent access boundaries are active:
 
 The Paper2Agent owner credential is stored only on PC2:
 
-`/home/leeyongwook/.config/paper2agent/debate.env`
+`~/.config/paper2agent/debate.env`
 
 Do not commit this file.
 
