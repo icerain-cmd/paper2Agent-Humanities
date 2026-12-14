@@ -125,9 +125,8 @@ def test_candidate_batches_parallel_order_and_unique_outputs(tmp_path):
     from paper2humanities.ingestion.candidate_generator import CodexCandidateGenerator
     executable=tmp_path/'codex-fixture'
     trace=tmp_path/'trace'
-    executable.write_text('''#!/usr/bin/python3
-import json,sys,time,pathlib
-payload=json.loads(sys.argv[-1].split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
+    executable.write_text(f'#!{sys.executable}\n'+'''import json,sys,time,pathlib
+payload=json.loads(sys.stdin.read().split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
 output=pathlib.Path(sys.argv[sys.argv.index('-o')+1])
 with pathlib.Path(TRACE).open('a') as f: f.write(str(output)+'\\n')
 time.sleep(.08 if page==1 else .01)
@@ -147,9 +146,8 @@ def test_candidate_failure_cancels_queue_and_timeout_kills_children(tmp_path):
     import os,time,pytest
     from paper2humanities.ingestion.candidate_generator import CodexCandidateGenerator
     executable=tmp_path/'codex-fixture'; child_pid=tmp_path/'child-pid'
-    executable.write_text('''#!/usr/bin/python3
-import json,sys,time,subprocess,pathlib
-payload=json.loads(sys.argv[-1].split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
+    executable.write_text(f'#!{sys.executable}\n'+'''import json,sys,time,subprocess,pathlib
+payload=json.loads(sys.stdin.read().split('\\nReturn exactly')[0]); page=payload['pages'][0]['pdf_page']
 if page==1:
  time.sleep(.05); sys.exit(2)
 child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
@@ -243,7 +241,7 @@ def test_korean_ui_default_id_satisfies_build_contract():
 def test_progress_callback_failure_does_not_orphan_runtime(tmp_path,monkeypatch):
     import pytest,subprocess
     from paper2humanities.ingestion.candidate_generator import CodexCandidateGenerator
-    executable=tmp_path/'codex-fixture';executable.write_text('#!/usr/bin/python3\nimport time\ntime.sleep(30)\n', encoding="utf-8");executable.chmod(0o700)
+    executable=tmp_path/'codex-fixture';executable.write_text(f'#!{sys.executable}\n'+'import time\ntime.sleep(30)\n', encoding="utf-8");executable.chmod(0o700)
     processes=[];original=subprocess.Popen
     def capture(*args,**kwargs):
         process=original(*args,**kwargs);processes.append(process);return process

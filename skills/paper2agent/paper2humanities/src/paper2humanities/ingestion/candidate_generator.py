@@ -84,23 +84,27 @@ class CodexCandidateGenerator:
             prompt=json.dumps(payload,ensure_ascii=False,sort_keys=True)
             with tempfile.TemporaryDirectory(prefix="p2h-pdf-candidates-") as td:
                 output=Path(td)/"candidates.json"
+                # The prompt goes through stdin (`codex exec -`), not argv: on Windows codex is
+                # a .cmd shim, and cmd.exe mangles newlines/quotes in long JSON arguments
+                # (argv is also length-limited, ~8K chars for cmd.exe).
                 argv=[self.executable,"exec","--ephemeral","--skip-git-repo-check",
                       "--ignore-user-config","--ignore-rules","-s","read-only","-m",self.model,
-                      "--output-schema",str(SCHEMA_PATH),"-o",str(output),
-                      prompt+"\nReturn exactly one object matching the schema. No tools or session state."]
+                      "--output-schema",str(SCHEMA_PATH),"-o",str(output),"-"]
+                stdin_prompt=prompt+"\nReturn exactly one object matching the schema. No tools or session state."
                 try:
                     # Codex's Node launcher spawns the native runtime. A process
                     # group ensures timeout/cancellation also stops that child.
                     with lock:
                         if cancelled.is_set(): raise RuntimeError("candidate generation cancelled")
-                        process=subprocess.Popen(argv,cwd=td,stdin=subprocess.DEVNULL,
-                                                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,
+                        process=subprocess.Popen(argv,cwd=td,stdin=subprocess.PIPE,
+                                                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                                                 text=True,encoding="utf-8",errors="replace",
                                                  **_new_process_group())
                         processes.add(process)
                         progress["active_batches"]+=1
                         progress["peak_parallel"]=max(progress["peak_parallel"],progress["active_batches"])
                         publish()
-                    stdout,stderr=process.communicate(timeout=self.timeout)
+                    stdout,stderr=process.communicate(input=stdin_prompt,timeout=self.timeout)
                 except subprocess.TimeoutExpired as exc:
                     stop_process(process)
                     process.communicate()

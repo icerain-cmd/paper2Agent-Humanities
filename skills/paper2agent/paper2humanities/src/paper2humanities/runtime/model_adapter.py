@@ -135,14 +135,18 @@ class CodexExecAdapter(ModelAdapter):
             prompt = canonical + instruction
             with tempfile.TemporaryDirectory(prefix="p2h-codex-exec-") as temp:
                 output = Path(temp) / "turn.json"
+                # The prompt goes through stdin (`codex exec -`), not argv: on Windows codex is
+                # a .cmd shim, and cmd.exe mangles newlines/quotes in long JSON arguments
+                # (argv is also length-limited, ~8K chars for cmd.exe).
                 argv = [self.executable, "exec", "--ephemeral", "--skip-git-repo-check",
                         "--ignore-user-config", "--ignore-rules", "-s", "read-only", "-m", self.model,
-                        "--output-schema", str(CODEX_SCHEMA_PATH), "-o", str(output), prompt]
+                        "--output-schema", str(CODEX_SCHEMA_PATH), "-o", str(output), "-"]
                 for transport_attempt in range(2):
                     subprocess_attempts += 1
                     try:
-                        completed = subprocess.run(argv, cwd=temp, stdin=subprocess.DEVNULL,
-                                                   capture_output=True, text=True, timeout=self.timeout, check=False)
+                        completed = subprocess.run(argv, cwd=temp, input=prompt,
+                                                   capture_output=True, text=True, encoding="utf-8",
+                                                   errors="replace", timeout=self.timeout, check=False)
                     except subprocess.TimeoutExpired as exc:
                         if transport_attempt == 0:
                             timeout_retries += 1
