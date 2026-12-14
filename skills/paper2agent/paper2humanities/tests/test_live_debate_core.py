@@ -117,7 +117,7 @@ def test_v2_two_agent_standard_is_balanced():
         "REVISION","REVISION","CLOSING","CLOSING"]
     assert sum(sp==ids[0] for sp,_ in assignments)==5
     assert sum(sp==ids[1] for sp,_ in assignments)==5
-    passed=[t for t in s.turns if t.verification_status=="PASS"]
+    passed=[t for t in s.turns if t.verification_status=="VERIFIED"]
     assert passed and all(t.thesis for t in passed)
     assert all(t.stance_update in {"MAINTAIN","REVISE","NARROW"} for t in passed)
 

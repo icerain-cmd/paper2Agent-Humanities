@@ -100,7 +100,7 @@ function addTurn(t){
     (t.stance_update?'<span class="stance-chip">'+escapeHtml(t.stance_update)+'</span>':'')+
     (t.unresolved_point?'<div class="unresolved"><strong>Open issue</strong> '+escapeHtml(t.unresolved_point)+'</div>':'')+
     '</div>':'';
-  wrap.innerHTML='<div class="turn-top"><div class="speaker">'+escapeHtml(speakerName(t.speaker_agent_id))+'</div><div class="action">'+escapeHtml(t.action)+'</div></div>'+meta+'<div class="turn-text">'+escapeHtml(t.text)+'</div><div class="turn-foot"><span class="verify '+escapeHtml(t.verification_status)+'">'+escapeHtml(t.verification_status)+'</span>'+(t.evidence?.length?'<button class="evidence-toggle">근거 '+t.evidence.length+'개 보기</button>':'')+'</div><div class="evidence-box">'+ev+'</div>';
+  wrap.innerHTML='<div class="turn-top"><div class="speaker">'+escapeHtml(speakerName(t.speaker_agent_id))+'</div><div class="action">'+escapeHtml(t.action)+'</div></div>'+meta+'<div class="turn-text">'+escapeHtml(t.text)+'</div>'+(t.verifier_note?'<div class="verifier-note">검증 메모: '+escapeHtml(t.verifier_note)+'</div>':'')+(t.qualification?'<div class="verifier-note">한정: '+escapeHtml(t.qualification)+'</div>':'')+'<div class="turn-foot"><span class="verify '+escapeHtml(t.verification_status)+'">'+escapeHtml(t.verification_status)+'</span>'+(t.evidence?.length?'<button class="evidence-toggle">근거 '+t.evidence.length+'개 보기</button>':'')+'</div><div class="evidence-box">'+ev+'</div>';
   const btn=wrap.querySelector(".evidence-toggle");if(btn)btn.onclick=()=>wrap.querySelector(".evidence-box").classList.toggle("open");
   $("#timeline").appendChild(wrap);$("#timeline").scrollTop=$("#timeline").scrollHeight;
 }

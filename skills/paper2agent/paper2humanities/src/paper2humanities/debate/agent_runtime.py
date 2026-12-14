@@ -232,6 +232,7 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
 
     semantic_support=raw["semantic_support"]
     qualification=raw.get("qualification")
+    verifier_note=None
     if verify:
         # The generator's own semantic_support is a self-assessment; publication
         # depends on a separate, history-free verifier call (fail closed).
@@ -251,19 +252,22 @@ def generate_debate_turn(adapter, agent, session, action: DebateAction, targets:
                 context_turn_ids=[opponent.turn_id] if opponent else [],verification_status="REJECTED",
                 thesis=None,target_claim=opponent_text,stance_update="NARROW",
                 unresolved_point=session.active_issue or session.topic,
+                verifier_note=verifier_note or status,
             ),trace
         semantic_support=status
-        if status=="PARTIALLY_SUPPORTED":
-            qualification=verifier_note if not qualification else f"{qualification} / {verifier_note}"
+        verification_status="PARTIAL" if status=="PARTIALLY_SUPPORTED" else "VERIFIED"
     else:
         trace={**trace,"independent_verification":{"status":"SKIPPED","self_reported":raw["semantic_support"]}}
+        verification_status="UNVERIFIED"
+        verifier_note="independent verification skipped; support is the generator's self-assessment ("+raw["semantic_support"]+")"
 
     return DebateTurn(
         turn_id=f"turn-{session.current_turn+1:03d}",speaker_agent_id=agent.paper_id,
         target_agent_ids=targets,action=action,text=raw["text"],
         support_ids=list(raw["support_ids"]),pages=list(raw["pages"]),evidence=ev,
         semantic_support=semantic_support,qualification=qualification,
-        context_turn_ids=[opponent.turn_id] if opponent else [],verification_status="PASS",
+        context_turn_ids=[opponent.turn_id] if opponent else [],verification_status=verification_status,
         thesis=raw.get("thesis"),target_claim=raw.get("target_claim"),
         stance_update=raw.get("stance_update"),unresolved_point=raw.get("unresolved_point"),
+        verifier_note=verifier_note,
     ),trace

@@ -91,7 +91,15 @@ class PdfIngestionService:
     def _manifest_path(self,job_id:str): return self._job_dir(job_id)/"manifest.json"
     def _pages_path(self,job_id:str): return self._job_dir(job_id)/"pages.json"
     def _candidates_path(self,job_id:str): return self._job_dir(job_id)/"candidates.json"
-    def _read(self,p:Path): return json.loads(p.read_text(encoding="utf-8"))
+    def _read(self,p:Path):
+        # On Windows a read that overlaps another thread's os.replace of the same
+        # file fails with PermissionError; the replace finishes within milliseconds.
+        for attempt in range(20):
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except PermissionError:
+                if attempt==19: raise
+                time.sleep(0.01*(attempt+1))
     def _write(self,p:Path,data:Any):
         p.parent.mkdir(parents=True,exist_ok=True)
         temporary=p.with_name(p.name+"."+uuid.uuid4().hex+".tmp")

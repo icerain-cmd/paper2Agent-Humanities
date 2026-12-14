@@ -40,6 +40,18 @@ Every grounded debate turn now passes two checks before it is published:
    The generator's own `semantic_support` is kept in the trace as `self_reported` but no longer decides publication.
    If the verifier call fails, the turn is `REJECTED` (fail closed).
 
+Published turns carry `verification_status`:
+
+| Status | Meaning |
+|---|---|
+| `VERIFIED` | independent verifier judged the turn fully supported |
+| `PARTIAL` | supported only with the limits stated in `verifier_note` |
+| `UNVERIFIED` | structural gates only; independent verification was switched off |
+| `REJECTED` / `ABSTAINED` | withheld / insufficient evidence |
+| `PASS` | legacy value in sessions recorded before this split |
+
+`verifier_note` and `qualification` are shown in the web UI, the CLI and the Markdown/HTML/PDF exports.
+
 This doubles model calls per turn. `run_live_debate.py --no-verify` (or `DebateEngine(..., verify=False)`) skips step 2;
 turns are then self-assessed only and the trace records `independent_verification.status = SKIPPED`.
 
@@ -53,3 +65,9 @@ Previously the CLI default of 8 turns ended on `REVISION` with no closing statem
 Korean tokens also index a particle-stripped stem (`집구시는`/`집구시의` → `집구시`). Concept aliases are per agent:
 an agent JSON may declare `concept_aliases`; agents that do not declare it fall back to the legacy Benjamin/Lee table in
 `fixtures/concept-aliases.json`. Agents built from PDF onboarding declare `{}` and do not inherit that table.
+
+## Edition requests
+
+Edition names are recognised with Korean particles attached (`V3에서`, `제3판의`, `3판`) and in German/English
+(`dritte Fassung`, `second version`). A query naming only another edition returns `EDITION_MISMATCH`; a comparison that
+names both editions (`제2판과 제3판의 …`) lets each edition agent answer from its own edition only.

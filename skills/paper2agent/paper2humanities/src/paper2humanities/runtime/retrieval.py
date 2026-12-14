@@ -63,15 +63,35 @@ def _terms(text: str, aliases: dict | None = None) -> set[str]:
             t |= set(vals) | {key}
     return t
 
+# `\b` fails before Hangul (Python treats 에/의 as word characters), so "V3에서"
+# was not recognised. Use explicit ASCII-alphanumeric lookarounds instead.
+_EDITION_PATTERNS = (
+    (re.compile(r"(?<![a-z0-9])v\s?([23])(?![0-9a-z])"), None),
+    (re.compile(r"(?<![0-9])(?:제\s?)?([23])\s?판"), None),
+    (re.compile(r"\b(zweite|dritte)\s+fassung"), {"zweite": "2", "dritte": "3"}),
+    (re.compile(r"\b(second|third)\s+(?:version|edition)"), {"second": "2", "third": "3"}),
+)
+
+def requested_editions(query: str) -> set[str]:
+    """Editions named in a query, as {"v2", "v3"}."""
+    low = query.lower()
+    found = set()
+    for pattern, words in _EDITION_PATTERNS:
+        for m in pattern.finditer(low):
+            num = words[m.group(1)] if words else m.group(1)
+            found.add("v" + num)
+    return found
+
 def retrieve(agent: PaperAgent, query: str, limit: int=6, action: str="SOURCE_RETRIEVAL") -> tuple[list[RetrievalHit], dict]:
     edition = agent.edition_id or ""
-    requested = re.findall(r"\b(?:v[23])\b|제[23]판|(?:zweite|dritte) fassung", query.lower())
-    requested_edition = {"v2": "v2", "제2판": "v2", "zweite fassung": "v2",
-                         "v3": "v3", "제3판": "v3", "dritte fassung": "v3"}
-    if edition and requested and any(requested_edition[x] not in edition for x in requested):
+    requested = requested_editions(query)
+    # Block only when the query names editions and none of them is this agent's.
+    # A comparison ("제2판과 제3판") lets each edition agent answer from its own edition.
+    if edition and requested and not any(x in edition for x in requested):
         return [], {"query": query, "action": action, "candidate_statement_ids": [],
                     "candidate_scores": {}, "selected_statement_ids": [],
                     "selected_evidence": [], "rejected_candidates": [],
+                    "requested_editions": sorted(requested),
                     "reason": "EDITION_MISMATCH"}
     aliases=agent_aliases(agent)
     q=_terms(query,aliases)

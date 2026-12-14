@@ -71,7 +71,7 @@ def test_verifier_runs_and_passes_supported_turn():
     adapter=ScriptedAdapter("pass")
     turn,trace=_one_turn(adapter)
     assert adapter.calls==["generate","verify"]
-    assert turn.verification_status=="PASS" and turn.semantic_support=="SEMANTICALLY_SUPPORTED"
+    assert turn.verification_status=="VERIFIED" and turn.semantic_support=="SEMANTICALLY_SUPPORTED"
     assert trace["independent_verification"]["status"]=="SEMANTICALLY_SUPPORTED"
 
 def test_verifier_rejection_blocks_self_reported_support():
@@ -81,8 +81,8 @@ def test_verifier_rejection_blocks_self_reported_support():
 
 def test_verifier_partial_support_adds_qualification():
     turn,_=_one_turn(ScriptedAdapter("partial"))
-    assert turn.verification_status=="PASS" and turn.semantic_support=="PARTIALLY_SUPPORTED"
-    assert "second clause" in turn.qualification
+    assert turn.verification_status=="PARTIAL" and turn.semantic_support=="PARTIALLY_SUPPORTED"
+    assert "second clause" in turn.verifier_note
 
 def test_verifier_failure_fails_closed():
     turn,trace=_one_turn(ScriptedAdapter("crash"))
@@ -92,7 +92,8 @@ def test_verifier_failure_fails_closed():
 def test_verify_can_be_disabled_explicitly():
     adapter=ScriptedAdapter("reject")
     turn,trace=_one_turn(adapter, verify=False)
-    assert adapter.calls==["generate"] and turn.verification_status=="PASS"
+    assert adapter.calls==["generate"] and turn.verification_status=="UNVERIFIED"
+    assert "self-assessment" in turn.verifier_note
     assert trace["independent_verification"]["status"]=="SKIPPED"
 
 def test_fabricated_evidence_span_is_rejected():
@@ -147,3 +148,53 @@ def test_cli_default_eight_turns_ends_with_closings():
     s=engine.create_session(["benjamin-artwork-v2","lee-aura-2019"],"아우라와 기술적 복제",8)
     engine.run(s)
     assert [t.action.value for t in s.turns[-2:]]==["CLOSING","CLOSING"]
+
+
+# --- edition detection (Korean particles, comparisons) ---------------------
+from paper2humanities.runtime.retrieval import requested_editions
+import pytest
+
+@pytest.mark.parametrize("query,expected",[
+    ("V3 아우라",{"v3"}), ("V3에서 아우라",{"v3"}), ("v2의 기술 개념",{"v2"}),
+    ("제2판과 제3판의 아우라 비교",{"v2","v3"}), ("3판의 아우라",{"v3"}),
+    ("dritte Fassung Aura",{"v3"}), ("second version aura",{"v2"}),
+    ("2023년 아우라 논의",set()), ("아우라",set()),
+])
+def test_requested_editions(query,expected):
+    assert requested_editions(query)==expected
+
+def _benjamin(ed):
+    return PaperAgent.from_json(ROOT/"fixtures"/f"benjamin-artwork-{ed}-agent.json")
+
+def test_edition_with_particle_blocks_other_edition():
+    hits,trace=retrieve(_benjamin("v2"),"V3에서 아우라")
+    assert hits==[] and trace["reason"]=="EDITION_MISMATCH"
+    assert retrieve(_benjamin("v3"),"V3에서 아우라")[0]
+
+def test_edition_comparison_lets_each_edition_answer_from_itself():
+    q="제2판과 제3판의 아우라 비교"
+    for ed in ("v2","v3"):
+        hits,_=retrieve(_benjamin(ed),q)
+        assert hits and all(h.edition_id==f"benjamin-artwork-{ed}" for h in hits)
+
+
+# --- verification status reaches exports --------------------------------------
+def test_exports_show_partial_and_unverified_status_with_notes():
+    from paper2humanities.exporting import DebateExporter
+    from paper2humanities.exporting.service import VERIFICATION_LABELS
+    reg=AgentRegistry(ROOT/"fixtures")
+    partial_engine=_engine(ScriptedAdapter("partial"))
+    s=partial_engine.create_session(["benjamin-artwork-v2","lee-aura-2019"],"아우라와 기술적 복제",2)
+    partial_engine.step(s)
+    unverified_engine=_engine(ScriptedAdapter("pass"),verify=False)
+    unverified_engine.step(s)
+    assert [t.verification_status for t in s.turns]==["PARTIAL","UNVERIFIED"]
+    exporter=DebateExporter(reg,None)
+    md=exporter.build_markdown(s)
+    html=exporter.build_html(s)
+    for out in (md,html):
+        assert "PARTIAL" in out and "UNVERIFIED" in out
+        assert "second clause not in evidence" in out
+        assert "self-assessment" in out
+        assert VERIFICATION_LABELS["UNVERIFIED"] in out
+    assert "**Verification:** PASS" not in md

@@ -14,6 +14,16 @@ def _slug(text:str,limit:int=80)->str:
     s=re.sub(r"[^0-9A-Za-z가-힣._-]+","-",text.strip()).strip("-")
     return (s or "debate")[:limit]
 
+
+VERIFICATION_LABELS={
+    "VERIFIED":"independently verified",
+    "PARTIAL":"partially supported - see verifier note",
+    "UNVERIFIED":"not independently verified",
+    "REJECTED":"withheld",
+    "ABSTAINED":"insufficient evidence",
+    "PASS":"legacy status (recorded before independent verification)",
+}
+
 class DebateExporter:
     def __init__(self, registry, session_store):
         self.registry=registry
@@ -108,8 +118,12 @@ class DebateExporter:
                 f"### Turn {idx} — {self._display_name(p)}",
                 "",
                 f"**Action:** {turn.action.value}  ",
-                f"**Verification:** {turn.verification_status}  ",
+                f"**Verification:** {turn.verification_status} ({VERIFICATION_LABELS.get(turn.verification_status,'')})  ",
             ]
+            if turn.verifier_note:
+                lines.append(f"**Verifier note:** {turn.verifier_note}  ")
+            if turn.qualification:
+                lines.append(f"**Qualification:** {turn.qualification}  ")
             if turn.thesis:
                 lines.append(f"**Thesis:** {turn.thesis}  ")
             if turn.target_claim:
@@ -177,8 +191,10 @@ class DebateExporter:
             timeline.append(
                 "<section class='turn'>"
                 f"<div class='turnhead'><div><strong>Turn {idx} · {escape(self._display_name(p))}</strong></div><div class='action'>{escape(turn.action.value)}</div></div>"
-                f"<div class='verify'>{escape(turn.verification_status)}</div>"
-                f"<div class='meta'>{''.join(meta)}</div>"
+                f"<div class='verify {escape(turn.verification_status)}'>{escape(turn.verification_status)} · {escape(VERIFICATION_LABELS.get(turn.verification_status,''))}</div>"
+                + (f"<div class='note'><b>Verifier note</b> {escape(turn.verifier_note)}</div>" if turn.verifier_note else "")
+                + (f"<div class='note'><b>Qualification</b> {escape(turn.qualification)}</div>" if turn.qualification else "")
+                + f"<div class='meta'>{''.join(meta)}</div>"
                 f"<div class='body'>{escape(turn.text).replace(chr(10),'<br>')}</div>"
                 f"{grounding}</section>"
             )
@@ -207,6 +223,9 @@ ul {{ padding-left:20px; }}
 .turnhead {{ display:flex; justify-content:space-between; gap:10px; }}
 .action,.chip {{ display:inline-block; background:#eeeeea; border-radius:999px; padding:2px 7px; font-size:8pt; font-weight:700; }}
 .verify {{ color:#14733a; font-size:8pt; font-weight:700; margin-top:4px; }}
+.verify.PARTIAL, .verify.UNVERIFIED, .verify.PASS, .verify.ABSTAINED {{ color:#9a5b00; }}
+.verify.REJECTED {{ color:#a11; }}
+.note {{ font-size:8pt; color:#6b4a00; margin-top:2px; }}
 .meta {{ background:#f8f8f5; border-left:3px solid #c9c9c2; padding:7px 9px; margin:8px 0; font-size:9pt; }}
 .body {{ margin-top:8px; }}
 .span {{ background:#f6f6f2; border-radius:5px; padding:5px 7px; margin-top:3px; font-size:8.5pt; }}
