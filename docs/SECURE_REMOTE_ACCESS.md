@@ -4,12 +4,14 @@
 
 Paper2Agent-Humanities is exposed only inside the owner's Tailscale tailnet.
 
+`<host>` is the server's Tailscale machine name and `<tailnet>` the tailnet's DNS name (see `tailscale status`).
+
 - Remote HTTPS endpoint:
-  `https://lab-pc2.taile8e20d.ts.net:8443/`
+  `https://<host>.<tailnet>.ts.net:8443/`
 - Health:
-  `https://lab-pc2.taile8e20d.ts.net:8443/healthz`
+  `https://<host>.<tailnet>.ts.net:8443/healthz`
 - Debate UI:
-  `https://lab-pc2.taile8e20d.ts.net:8443/debate`
+  `https://<host>.<tailnet>.ts.net:8443/debate`
 
 The endpoint is **tailnet only**. Tailscale Funnel is not enabled.
 
@@ -20,7 +22,7 @@ iPhone / PC1 / other authorized tailnet device
         |
      Tailscale HTTPS
         |
-lab-pc2.taile8e20d.ts.net:8443
+<host>.<tailnet>.ts.net:8443
         |
 Tailscale Serve
         |
@@ -38,17 +40,17 @@ FastAPI / Live Debate
 Before Milestone 8:
 
 ```text
-https://lab-pc2.taile8e20d.ts.net/
+https://<host>.<tailnet>.ts.net/
   -> http://127.0.0.1:17640
 ```
 
 After Milestone 8:
 
 ```text
-https://lab-pc2.taile8e20d.ts.net/
+https://<host>.<tailnet>.ts.net/
   -> http://127.0.0.1:17640
 
-https://lab-pc2.taile8e20d.ts.net:8443/
+https://<host>.<tailnet>.ts.net:8443/
   -> http://127.0.0.1:8766
 ```
 
@@ -99,7 +101,7 @@ tailscale serve status
 Expected remaining root:
 
 ```text
-https://lab-pc2.taile8e20d.ts.net/
+https://<host>.<tailnet>.ts.net/
 |-- / proxy http://127.0.0.1:17640
 ```
 
@@ -130,9 +132,8 @@ tailscale serve --bg --https=8443 http://127.0.0.1:8766
 
 At verification time:
 
-- PC2: `lab-pc2`
-- iPhone: `iphone-11`
-- PC1: `lab-pc1`
+- server (PC2): `<host>`
+- a phone and a second PC on the same tailnet (device names not recorded)
 
 The iPhone and PC1 were confirmed reachable on the same tailnet. Browser automation
 was available only on PC2, so interactive browser rendering on those two physical

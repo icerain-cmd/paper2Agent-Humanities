@@ -17,7 +17,7 @@ This fork is developing an evidence-bounded humanities research layer for source
 - **English:** [User Manual · A Practical Guide for Humanities Scholars](docs/USER_GUIDE_EN.md)
 - **Install / 설치:** [docs/INSTALL.md](docs/INSTALL.md) — Python packages, Codex CLI login, and how to start the debate CLI and web server
 
-> Paper2Humanities dialogue features are experimental and currently developed in Draft PRs. The guides distinguish stable upstream functionality from the humanities extension and emphasize primary-source verification.
+> Paper2Humanities dialogue features are on `main` but remain experimental. The guides distinguish stable upstream functionality from the humanities extension and emphasize primary-source verification.
 
 ## Paper2Agent-Humanities (experimental)
 
@@ -25,9 +25,9 @@ This fork is developing an evidence-bounded humanities research layer for source
 
 **Why humanities needs attribution-aware paper agents.** Humanities arguments often depend on who is speaking, which edition or page supports a proposition, and whether a sentence is an author's claim or a later interpretation. The humanities layer therefore treats page-level provenance and `Unsupported AUTHOR_CLAIM = 0` as gates.
 
-**Quick start.** Run Paper2Skill and finish its page review first, then use `skills/paper2agent/paper2humanities/`. See `docs/POC_PROTOCOL.md` for the first Lee Yongwook PoC and `docs/EPISTEMIC_PROVENANCE.md` for the schema.
+**Quick start.** Run Paper2Skill and finish its page review first, then use `skills/paper2agent/paper2humanities/`. See `docs/POC_PROTOCOL.md` for the first Lee Yongwook PoC and `docs/EPISTEMIC_PROVENANCE.md` for the schema. To run the live multi-agent debate (command line or web UI, with per-turn verification and optional whole-paper search), follow `docs/INSTALL.md`.
 
-**Current experimental status.** The sanitized Phase 3 branch has a live Codex Exec generator and independent verifier, edition-bounded Lee 2019 and Benjamin V2/V3 agents, action-aware retrieval, and a typed dialogue pipeline. The completed HOLDOUT30 V4 run is a **historical valid result**: 28/30 exact matches, 0.9333 accuracy, and zero recorded hard-gate failures under its V4 protocol. The V5 pass contract is preregistered; HOLDOUT30 V5 has not been generated or scored. See `docs/PHASE3_RESULTS.md` and `docs/PHASE3_HOLDOUT_PROTOCOL.md`.
+**Current experimental status.** The Phase 3 runtime has a live Codex Exec generator and independent verifier, edition-bounded Lee 2019 and Benjamin V2/V3 agents, action-aware retrieval, and a typed dialogue pipeline. The completed HOLDOUT30 V4 run is a **historical valid result**: 28/30 exact matches, 0.9333 accuracy, and zero recorded hard-gate failures under its V4 protocol. The V5 pass contract is preregistered; HOLDOUT30 V5 has not been generated or scored. See `docs/PHASE3_RESULTS.md` and `docs/PHASE3_HOLDOUT_PROTOCOL.md`.
 
 **HISTORICAL PHASE STATE.** Phase 1 validated 11 curated Lee statements; Phase 1.5 added a deterministic 50-query blind-response artifact and a separate live deterministic run. Those figures describe their own earlier protocols, not the current Phase 3 runtime. Benjamin V2 and V3 were subsequently approved and reviewed as separate sources, and Phase 2 completed controlled D/E/F dialogue. See `docs/POC_PROTOCOL.md`, `docs/EVALUATION_PROTOCOL.md`, and `docs/PHASE2_RESULTS.md`.
 

@@ -1,6 +1,6 @@
 # Paper2Agent-Humanities User Manual
 
-> **Status:** Experimental humanities extension. The Paper2Agent base is on `main`; evidence-bounded Paper2Humanities dialogue features are under development and review in Draft PRs (the runnable branch is currently `feat/full-text-retrieval`; see [INSTALL.md](INSTALL.md)). Always verify primary sources before citation or publication.
+> **Status:** Experimental humanities extension. The Paper2Agent base is on `main`; the evidence-bounded Paper2Humanities dialogue features are also on `main` but remain experimental (see [INSTALL.md](INSTALL.md)). Always verify primary sources before citation or publication.
 
 ## 1. Purpose
 
@@ -124,14 +124,13 @@ A Paper Agent does not reproduce an author's consciousness or intention. It is a
 
 ## 7. Hands-on: run a real Live Debate
 
-The debate runner, web UI, independent verification and whole-paper search currently live on the **`feat/full-text-retrieval`** branch (Draft PRs #7 and #8), not on `main`. Follow [INSTALL.md](INSTALL.md) to install. The steps below assume it is done.
+The debate runner, web UI, independent verification and whole-paper search are all on the default branch, `main`. Follow [INSTALL.md](INSTALL.md) to install. The steps below assume it is done.
 
-### 7.1 Prepare the experimental branch
+### 7.1 Prepare the repository
 
 ```bash
 git clone https://github.com/icerain-cmd/paper2Agent-Humanities.git
 cd paper2Agent-Humanities
-git switch feat/full-text-retrieval
 pip install -r skills/paper2agent/paper2humanities/requirements.txt
 codex login
 ```
@@ -355,7 +354,7 @@ Used this way, Paper2Agent-Humanities is not an “AI that writes the paper for 
 
 ## 10. Implementation status and citation
 
-Paper2Humanities is being developed as a sidecar extension rather than a rewrite of the upstream core. The public `main` remains close to upstream Paper2Agent, while Humanities functionality is layered through Draft PRs (as of December 2026, `feat/full-text-retrieval`).
+Paper2Humanities is being developed as a sidecar extension rather than a rewrite of the upstream core. In December 2026 the Humanities functionality (the PoC, the Benjamin editions, the Phase 3 dialogue runtime, live debate, independent verification and whole-paper search) was merged into `main`. The upstream Paper2Agent functionality is unchanged.
 
 What has been checked with a real model, and the limits:
 
