@@ -2,7 +2,7 @@
 
 **FINAL_STATUS=COMPLETE**
 
-지정한 `~/p2a-live-agent-debate`, `feat/live-agent-debate`에서 복구했다. 다른 두 작업본은 수정하지 않았다. 공개 정본 주소는 [https://lab-pc2.taile8e20d.ts.net:8443/](https://lab-pc2.taile8e20d.ts.net:8443/)이며 기존 소유자 인증 후 Debate UI로 열린다. 등록한 새 에이전트는 **이용욱 — 기술생성시대의 매체미학**, ID `paper-e538b7cd3af7190f`다.
+지정한 `~/p2a-live-agent-debate`, `feat/live-agent-debate`에서 복구했다. 다른 두 작업본은 수정하지 않았다. 공개 정본 주소는 [https://<host>.<tailnet>.ts.net:8443/](https://<host>.<tailnet>.ts.net:8443/)이며 기존 소유자 인증 후 Debate UI로 열린다. 등록한 새 에이전트는 **이용욱 — 기술생성시대의 매체미학**, ID `paper-e538b7cd3af7190f`다.
 
 ## 원인과 수정
 
