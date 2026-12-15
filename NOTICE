@@ -1,0 +1,69 @@
+NOTICE
+
+Paper2Agent-Humanities
+A fork of Paper2Agent (https://github.com/jmiao24/Paper2Agent).
+
+1. Software license
+
+The source code in this repository is distributed under the MIT License; see
+LICENSE. The copyright notice in LICENSE belongs to the original Paper2Agent
+author and must be kept in copies and substantial portions of the software.
+
+2. Third-party texts are not covered by the MIT License
+
+Some files contain quotations, excerpts, paraphrases or bibliographic data taken
+from published works. The MIT License grants rights only to what the
+contributors of this repository wrote. It does not grant any rights in these
+works, which remain with their authors, translators, editors and publishers.
+
+These works are included only as research fixtures and evaluation material
+for evidence-grounded paper agents:
+
+- Walter Benjamin, "Das Kunstwerk im Zeitalter seiner technischen
+  Reproduzierbarkeit":
+  - second version (1936), in Gesammelte Schriften VII.1, Suhrkamp 1989,
+    pp. 350-384;
+  - third version (1939), in Gesammelte Schriften I.2, Suhrkamp 1980,
+    pp. 471-508.
+  Used in skills/paper2agent/paper2humanities/fixtures/benjamin-artwork-*.json
+  and the related evaluation files.
+
+- Lee Yongwook, "기술편집시대 아우라 연구의 방향성" (The direction of aura
+  research in the age of technical editing), 국어국문학 188 (2019).
+  Used in skills/paper2agent/paper2humanities/fixtures/lee-aura-2019-*.json
+  and the related evaluation files.
+
+- Jiacheng Miao et al., "Reimagining research papers as interactive and
+  reliable AI agents". Its text came with the upstream repository, in
+  skills/paper2agent/paper2agent-paper/references/paper.md, and is subject to
+  its authors' terms.
+
+If you reuse these files outside this repository, or quote from them in your
+own work, check the original publication and cite it. Do not treat these
+excerpts as a substitute for the source text.
+
+3. Full source texts of the humanities fixtures are not distributed
+
+The repository does not contain the full text of the Benjamin or Lee works
+above. (The Paper2Agent paper text noted above came with the upstream
+repository and is not part of the humanities fixtures.) The
+whole-paper search feature builds a page corpus (*.pages.json) from a PDF that
+each user supplies. Those files are excluded by .gitignore and should not be
+committed or shared.
+
+4. Removal requests
+
+If you hold rights in any of the material listed above and want it changed or
+removed, please open an issue in this repository.
+
+---
+
+[한국어 요약]
+
+- 이 저장소의 코드는 MIT 라이선스로 배포된다(LICENSE).
+- 위 2절에 적은 문헌의 인용·발췌·요약·서지 정보는 MIT 라이선스의 대상이 아니다.
+  권리는 각 문헌의 저자·번역자·편자·출판사에 있으며, 이 저장소에는 연구용
+  fixture와 평가 자료로만 들어 있다.
+- 벤야민과 이용욱 문헌의 원문 전문은 배포하지 않는다. 전체 검색용 *.pages.json은 사용자가 가진 PDF로
+  직접 만들며, 커밋하거나 공유하지 않는다.
+- 권리자의 수정·삭제 요청은 이 저장소의 issue로 받는다.
